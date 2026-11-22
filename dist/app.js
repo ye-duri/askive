@@ -543,11 +543,14 @@ function drawAlbumQR(canvas,id){
  const url=compactGalleryUrl(id,location.href);
  const qr=qrcode(0,'M');qr.addData(url);qr.make();
  const count=qr.getModuleCount(),shortSide=Math.min(canvas.width,canvas.height);
- const unit=Math.max(1,Math.round(shortSide*.13/(count+8)));
- const size=(count+8)*unit,margin=Math.round(shortSide*.02);
+ const total=count+8,size=Math.max(total,Math.round(shortSide*.15)),margin=Math.round(shortSide*.02);
+ // Snap shared module edges to whole pixels at the requested print size.
+ const edges=Array.from({length:count+1},(_,i)=>Math.round((i+4)*size/total));
  const left=canvas.width-size-margin,top=canvas.height-size-margin,c=canvas.getContext('2d');
  c.fillStyle='#fff';c.fillRect(left,top,size,size);c.fillStyle='#000';
- for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))c.fillRect(left+(col+4)*unit,top+(row+4)*unit,unit,unit);
+ for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col)){
+  c.fillRect(left+edges[col],top+edges[row],edges[col+1]-edges[col],edges[row+1]-edges[row]);
+ }
 }
 async function encodeOriginals(session){
  const {photos,originalJpegs}=session;
