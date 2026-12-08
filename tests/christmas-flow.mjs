@@ -18,16 +18,23 @@ try{
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
  if(proof)await mkdir(proof,{recursive:true});
  const snap=async name=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
- for(const [j,frame] of ['butter','blue','red'].entries()){
+ const assertHome=async()=>{
+  await page.locator('body.is-intro #intro-start').waitFor();
+  assert(await page.locator('#frame-picker').isHidden());assert(await page.locator('#result').isHidden());
+  assert.equal(await page.locator('#frame-options [aria-pressed="true"]').count(),0);
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+ };
+ for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
+   assert(await page.locator('#intro-start').evaluate(el=>{const css=getComputedStyle(el);return css.borderTopStyle==='solid'&&parseFloat(css.borderTopWidth)>=1;}));
    assert(await page.locator('#intro-title').evaluate(el=>el.getBoundingClientRect().width>500));await snap('01-intro');
    for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024],['compact',320,568],['phone-landscape',844,390]]){
     await page.setViewportSize({width,height});await page.reload();await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('.opening img')].map(i=>i.decode()));});await page.locator('#intro-start').waitFor();
     assert(await page.evaluate(()=>{const e=document.querySelector('#intro-start').getBoundingClientRect();return e.bottom<=innerHeight&&e.top>=0&&document.documentElement.scrollWidth<=innerWidth;}));
     await snap('01-intro-'+name);
    }
-   await page.setViewportSize({width:1024,height:768});await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();}
+   await page.setViewportSize({width:1024,height:768});await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();await assertHome();}
   await page.locator('#intro-panel').click({position:{x:7,y:14}});
   assert.equal(await page.locator('.winter-frame').count(),3);assert(await page.locator('#picker-start').isDisabled());assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
@@ -35,7 +42,7 @@ try{
    await page.evaluate(()=>document.fonts.ready);
    assert(await page.locator('#picker-title').evaluate(el=>getComputedStyle(el).fontFamily.includes('ChristmasSerif')&&document.fonts.check('800 30px ChristmasSerif',el.textContent)));
    assert.equal(await page.locator('.picker-foot').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
-   await snap('02-frames-start');await page.locator('#picker-back').click();await page.locator('#intro-start').press('Enter');}
+   await snap('02-frames-start');await page.locator('#picker-back').click();await assertHome();await page.locator('#intro-start').press('Enter');}
   await page.locator('[data-frame="'+frame+'"]').click();
   await page.waitForFunction(()=>!document.querySelector('#picker-start').disabled);
   assert.equal(await page.evaluate(()=>window.cameraCalls),0);
@@ -52,6 +59,15 @@ try{
   assert.equal(await page.locator('.preview-slot').count(),4);
   if(j===0)await snap('04-selection');
   await page.locator('#finish-selection').click();await page.locator('#result').waitFor({timeout:45000});
+  if(j>=3){
+   if(j===3)await page.locator('#retake').click();
+   else {await page.clock.setFixedTime(new Date(Date.now()+121000));await page.locator('#idle-end').click();}
+   await assertHome();const before=await page.evaluate(()=>window.cameraCalls);
+   await page.locator('#intro-panel').click({position:{x:7,y:14}});
+   assert(await page.locator('#frame-picker').isVisible());assert(await page.locator('#picker-start').isDisabled());
+   assert.equal(await page.evaluate(()=>window.cameraCalls),before);
+   console.log('PASS '+(j===3?'manual':'idle')+' end returns to poster; picker requires a fresh touch');continue;
+  }
   const keys=(await readdir(gallery)).filter(k=>k.endsWith('_9.json'));assert.equal(keys.length,j+1);
   const ids=await Promise.all(keys.map(async k=>({id:k.slice(0,48),t:JSON.parse(Buffer.from(JSON.parse(await readFile(path.join(gallery,k.replace('_9','_meta')))).data,'base64')).createdAt})));
   const id=ids.sort((a,b)=>b.t-a.t)[0].id;
@@ -88,7 +104,7 @@ try{
     console.log('PASS '+frame+' operator preview, one-sheet relay payload and Mac PDF');
    }finally{await admin.close();}
   }
-  await page.locator('#intro-start').waitFor();console.log('PASS '+frame+' picker → six captures → four selected → gallery and duplicate QR print → reset');
+  await assertHome();console.log('PASS '+frame+' picker → six captures → four selected → gallery and duplicate QR print → reset');
  }
  assert.deepEqual(errors,[]);console.log('PASS no browser errors');
 }finally{await browser?.close();await new Promise(r=>server.close(r));await rm(gallery,{recursive:true,force:true});}

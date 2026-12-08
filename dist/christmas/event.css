@@ -37,8 +37,8 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 .night-ornaments i:nth-child(1) { top:26%; left:16%; }.night-ornaments i:nth-child(2) { top:54%; left:24%; width:9px; }
 .night-ornaments i:nth-child(3) { right:17%; top:34%; width:15px; }.night-ornaments i:nth-child(4) { right:26%; top:61%; width:9px; }
 /* Keep the touch prompt legible directly on the winter sky. */
-.opening-prompt { justify-self:center; text-align:center; }
-.opening #intro-start,.opening #intro-start:hover { display:inline-flex; align-items:center; justify-content:center; width:auto; max-width:100%; min-height:48px; margin:0; padding:6px 4px; border:0; border-radius:0; box-shadow:none; background:transparent; color:#10264c; font:750 clamp(16px,2vw,23px)/1.45 SUIT,sans-serif; letter-spacing:-.035em; text-shadow:0 1px 2px #dceffe; }
+.opening-prompt { justify-self:center; max-width:100%; text-align:center; }
+.opening #intro-start,.opening #intro-start:hover { display:inline-flex; align-items:center; justify-content:center; width:auto; max-width:100%; min-height:48px; margin:0; padding:9px clamp(12px,2.8vw,36px); border:1.5px solid #243e62; border-radius:3px; box-shadow:none; background:rgba(244,249,255,.85); color:#10264c; font:750 clamp(16px,2vw,23px)/1.45 SUIT,sans-serif; letter-spacing:-.035em; text-shadow:none; word-break:keep-all; }
 .opening #intro-start:focus-visible { outline:2px solid #10264c; outline-offset:4px; }
 #intro-start::after { content:none; }.opening #intro-status:not([hidden]) { margin:4px 0; font-size:13px; }
 .opening-signature { display:flex; justify-content:space-between; align-items:center; width:100%; color:#172c53; border-top:1px solid #283e613a; padding-top:9px; }

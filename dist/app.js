@@ -1,6 +1,6 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {christmasFrames, printPair} from './christmas/frames.mjs?v=poster-red-snow-rise';
+import {christmasFrames, printPair} from './christmas/frames.mjs?v=poster-red-snow-restored';
 import {createShootingMusic} from './shooting-music.js';
 const shootingMusic=createShootingMusic();
 import {withTimeout, waitForVideo} from './media-ready.mjs';
@@ -383,8 +383,9 @@ function enterPicker(){
  if(phase!=='intro')return;
  phase='frames';controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
 }
-document.querySelector('main').addEventListener('click',e=>{if(phase==='intro'&&!e.target.closest('dialog')&&!document.querySelector('dialog[open]'))enterPicker();});
-$('picker-back').onclick=()=>{resetSession();$('intro-start').focus({preventScroll:true});};
+// Only an action on the poster can start a session. A finishing click bubbles from a different panel.
+$('intro-panel').addEventListener('click',()=>{if(phase==='intro'&&!initializing&&!document.querySelector('dialog[open]'))enterPicker();});
+$('picker-back').onclick=()=>resetSession();
 async function chooseFrame(frame){
  if(phase!=='frames')return;
  const turn=++choiceVersion;choice=frame.id;selected=null;loadingChoice=true;
@@ -464,6 +465,7 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   for(const id of ['idle-dialog'])if($(id).open)$(id).close();
   album=null;automatic=false;idleWarning=false;printing=false;externalActionStarted=0;lastActivity=Date.now();
   phase='intro';controls();status(message);
+  window.scrollTo(0,0);$('intro-start').focus({preventScroll:true});
 }
 function hasPrivateSession(){return !!shotSession||!!blob;}
 function touchSession(){if(!idleWarning)lastActivity=Date.now();}
