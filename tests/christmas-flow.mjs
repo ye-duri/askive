@@ -40,7 +40,10 @@ try{
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){
    await page.evaluate(()=>document.fonts.ready);
-   assert(await page.locator('#picker-title').evaluate(el=>getComputedStyle(el).fontFamily.includes('ChristmasSerif')&&document.fonts.check('800 30px ChristmasSerif',el.textContent)));
+   assert(await page.locator('#picker-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='900'&&document.fonts.check('900 30px SUIT',el.textContent)));
+   assert.deepEqual(await page.locator('.winter-frame').evaluateAll(cards=>cards.map(c=>c.querySelector('strong').textContent)),['버터 니트','포스터 블루','크리스마스 레드']);
+   assert.equal(await page.locator('.winter-frame small').count(),0);
+   assert(await page.getByRole('img',{name:'Yonsei Studio'}).evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
    assert.equal(await page.locator('.picker-foot').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
    await snap('02-frames-start');await page.locator('#picker-back').click();await assertHome();await page.locator('#intro-start').press('Enter');}
   await page.locator('[data-frame="'+frame+'"]').click();
@@ -57,7 +60,7 @@ try{
   await page.locator('#selection-panel').waitFor();assert.equal(await page.locator('.photo-choice').count(),6);
   for(let i=0;i<4;i++)await page.locator('.photo-choice').nth(i).click();
   assert.equal(await page.locator('.preview-slot').count(),4);
-  if(j===0)await snap('04-selection');
+  if(j===0){assert(await page.locator('#selection-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='800'));await snap('04-selection');}
   await page.locator('#finish-selection').click();await page.locator('#result').waitFor({timeout:45000});
   if(j>=3){
    if(j===3)await page.locator('#retake').click();

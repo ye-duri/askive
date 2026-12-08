@@ -1,6 +1,6 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {christmasFrames, printPair} from './christmas/frames.mjs?v=poster-red-snow-restored';
+import {christmasFrames, printPair} from './christmas/frames.mjs?v=velvet-red-1';
 import {createShootingMusic} from './shooting-music.js';
 const shootingMusic=createShootingMusic();
 import {withTimeout, waitForVideo} from './media-ready.mjs';
@@ -404,9 +404,8 @@ for(const frame of christmasFrames){
  card.style.setProperty('--swatch',frame.swatch);
  const image=document.createElement('img');image.src=frame.sample;image.alt='';image.width=232;image.height=687;
  const name=document.createElement('strong');name.textContent=frame.name;
- const note=document.createElement('small');note.textContent=frame.detail;
  const mark=document.createElement('span');mark.className='pick-mark';mark.setAttribute('aria-hidden','true');mark.textContent='✓';
- card.append(image,name,note,mark);card.onclick=()=>chooseFrame(frame);$('frame-options').append(card);
+ card.append(image,name,mark);card.onclick=()=>chooseFrame(frame);$('frame-options').append(card);
 }
 $('picker-start').onclick=()=>{if(phase==='frames'&&selected&&!loadingChoice)void openShooting();};
 $('permission-video').addEventListener('loadeddata',controls);
