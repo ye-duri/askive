@@ -1,6 +1,6 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {loadFrameImages} from './frame-images.mjs';
+import {christmasFrames, printPair} from './christmas/frames.mjs';
 import {createShootingMusic} from './shooting-music.js';
 const shootingMusic=createShootingMusic();
 import {withTimeout, waitForVideo} from './media-ready.mjs';
@@ -12,7 +12,7 @@ let sessionRun=0, lastActivity=Date.now(), idleWarning=false, printing=false, ex
 let cameraDeviceId = '', cameraDevices = [], deviceListRun = 0;
 let shotSession = null;
 let advanceCapture = null;
-let initializing=true;
+let initializing=false, choice=null, choiceVersion=0, loadingChoice=false;
 let selectionDeadline=0, selectionClock=null;
 let phase = new URLSearchParams(location.search).get('setup')==='1'?'permission':'intro';
 let automatic=false, album=null;
@@ -22,10 +22,10 @@ let cameraAccessGranted = false;
 let selecting = false, chosen = [], activeSlot=-1;
 const selectedCount=()=>chosen.filter(Number.isInteger).length;
 const cutCount=4;
-const FRAME_ID='time-capsule-four';
+
 const frameCount=f=>f.count||f.slots?.length||4;
 const CAPTURE_TOTAL = 6;
-const qrPolicyVersion='2026-11-22-time-capsule-qr';
+const qrPolicyVersion='2026-12-09-christmas-qr';
 const status = (message, error = false) => { $('status').textContent = message; $('status').classList.toggle('error', error);if(phase==='permission')$('permission-status').textContent=message;if(phase==='intro'){$('intro-status').hidden=!error;$('intro-status').textContent=error?message:'';} };
 const loadImage = src => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('프레임 이미지를 열 수 없어요.')); img.src = src; });
 const toBlob = (canvas, type = 'image/png', quality = .96) => new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('이미지를 만들지 못했어요.')), type, quality));
@@ -37,9 +37,11 @@ function controls() {
  $('transition-loading').hidden=!loading;
  $('transition-loading-text').textContent=busy&&!automatic&&selecting?'사진과 QR 사진함을 준비하고 있어요':'로딩 중이에요.';
  $('transition-loading').setAttribute('aria-busy',String(loading));
- for(const [cls,on] of Object.entries({'is-intro':phase==='intro','is-permission':phase==='permission','is-shooting':phase==='shoot'&&!blob&&!selecting,'is-selecting':selecting,'is-result':!!blob}))document.body.classList.toggle(cls,on);
+ for(const [cls,on] of Object.entries({'is-intro':phase==='intro','is-frame-step':phase==='frames','is-permission':phase==='permission','is-shooting':phase==='shoot'&&!blob&&!selecting,'is-selecting':selecting,'is-result':!!blob}))document.body.classList.toggle(cls,on);
  $('intro-panel').hidden=phase!=='intro';
  $('intro-start').disabled=initializing;
+ $('frame-picker').hidden=phase!=='frames';
+ $('picker-start').disabled=phase!=='frames'||!selected||loadingChoice||cameraBusy||busy;
  $('permission-panel').hidden=phase!=='permission';
  $('permission-start').disabled=cameraBusy;
  $('permission-next').disabled=initializing||cameraBusy||!stream||!$('permission-video').videoWidth;
@@ -352,7 +354,7 @@ $('finish-selection').onclick=async()=>{
     if(revision!==sessionRun)return;
     drawAlbumQR(canvas,album.id);
     // Bake the QR into the private print JPEG so installed helpers print it at this size.
-    const printImage=await withTimeout(toBlob(canvas,'image/jpeg',.96),15000,'인쇄용 사진을 준비하지 못했어요.');
+    const printImage=await withTimeout(toBlob(printPair(canvas),'image/jpeg',.96),15000,'인쇄용 사진을 준비하지 못했어요.');
     if(revision!==sessionRun)return;
     await uploadAlbumPhotos(revision,galleryImage,printImage);
     if(revision!==sessionRun)return;
@@ -377,21 +379,38 @@ function filename(ext) { return `moment-${new Date().toISOString().replace(/[:.]
 function download(data, name) { const url=URL.createObjectURL(data); const a=document.createElement('a'); a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000); }
 $('start').onclick = openShooting;
 $('permission-start').onclick=()=>startCamera();
-$('intro-start').onclick=async()=>{
- if(initializing||busy||phase!=='intro')return;
- if(!selected)await init();
- if(selected&&phase==='intro'&&!$('capture-prompt').open)$('capture-prompt').showModal();
-};
-$('capture-confirm').onclick=()=>{
- if(!$('capture-prompt').open||phase!=='intro')return;
- $('capture-prompt').close();
- void openShooting();
-};
+function enterPicker(){
+ if(phase!=='intro')return;
+ phase='frames';controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
+}
+document.querySelector('main').addEventListener('click',e=>{if(phase==='intro'&&!e.target.closest('dialog')&&!document.querySelector('dialog[open]'))enterPicker();});
+$('picker-back').onclick=()=>{resetSession();$('intro-start').focus({preventScroll:true});};
+async function chooseFrame(frame){
+ if(phase!=='frames')return;
+ const turn=++choiceVersion;choice=frame.id;selected=null;loadingChoice=true;
+ for(const button of $('frame-options').children)button.setAttribute('aria-pressed',String(button.dataset.frame===choice));
+ $('picker-info').textContent=frame.name+' 준비 중…';controls();
+ try{
+  const img=await withTimeout(loadImage(frame.src),15000,'프레임을 불러오지 못했어요.');
+  if(turn!==choiceVersion||phase!=='frames')return;
+  selected=prepareFrame(frame,img);$('overlay').src=frame.src;
+  $('picker-info').textContent=frame.name+' · 준비되면 촬영을 시작해 주세요.';
+ }catch{if(turn===choiceVersion)$('picker-info').textContent='프레임을 불러오지 못했어요. 프레임을 다시 눌러 주세요.';}
+ finally{if(turn===choiceVersion){loadingChoice=false;controls();}}
+}
+for(const frame of christmasFrames){
+ const card=document.createElement('button');card.type='button';card.className='winter-frame';card.dataset.frame=frame.id;card.setAttribute('aria-pressed','false');
+ card.style.setProperty('--swatch',frame.swatch);
+ const image=document.createElement('img');image.src=frame.sample;image.alt='';image.width=232;image.height=687;
+ const name=document.createElement('strong');name.textContent=frame.name;
+ const note=document.createElement('small');note.textContent=frame.detail;
+ const mark=document.createElement('span');mark.className='pick-mark';mark.setAttribute('aria-hidden','true');mark.textContent='✓';
+ card.append(image,name,note,mark);card.onclick=()=>chooseFrame(frame);$('frame-options').append(card);
+}
+$('picker-start').onclick=()=>{if(phase==='frames'&&selected&&!loadingChoice)void openShooting();};
 $('permission-video').addEventListener('loadeddata',controls);
 $('permission-next').onclick=async()=>{
  if($('permission-next').disabled)return;
- if(!selected)await init();
- if(!selected)return;
  const fromSettings=new URLSearchParams(location.search).get('setup')==='1';
  stopStream();
  try{sessionStorage.setItem('yonsei-camera-id',cameraDeviceId);}catch{}
@@ -400,10 +419,10 @@ $('permission-next').onclick=async()=>{
    resetSession();
    return;
  }
- await openShooting();
+ if(selected)await openShooting();
 };
 async function openShooting(){
- if(cameraBusy||busy||selecting||blob)return;
+ if(!selected||cameraBusy||busy||selecting||blob)return;
  const revision=sessionRun;
  phase='shoot';
  updateShotMode();window.scrollTo(0,0);
@@ -431,7 +450,9 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   for(const photo of shotSession?.photos||[]){photo.width=1;photo.height=1;}
   if(shotSession)shotSession.originalJpegs.length=0;
   $('print-receipt').close();
-  if($('capture-prompt').open)$('capture-prompt').close();
+  choiceVersion++;choice=null;selected=null;loadingChoice=false;
+  $('picker-info').textContent='마음에 드는 프레임을 선택해 주세요.';
+  for(const button of $('frame-options').children)button.setAttribute('aria-pressed','false');
   shotSession=null;chosen=[];activeSlot=-1;blob=null;selecting=false;nativePrintBusy=false;
   $('selection-canvas').width=1;$('selection-canvas').height=1;
   for(const id of ['result','selection-frame-overlay'])$(id).removeAttribute('src');
@@ -510,22 +531,8 @@ window.addEventListener('focus',()=>{printing=false;checkIdle();});
 window.addEventListener('pagehide',()=>{resetSession();});
 window.addEventListener('pageshow',()=>{if(!stream){$('welcome').hidden=false;$('camera-state').textContent='카메라 꺼짐';controls();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkIdle();if(document.hidden && automatic){cancelCountdown();status('화면이 전환되어 촬영을 취소했어요.');}});
-async function init(){
- initializing=true;controls();
- try{
-  const response=await fetch('frames.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw new Error('프레임 목록을 읽지 못했어요.');
-  const frame=(await response.json()).find(item=>item.id===FRAME_ID&&!item.hidden);
-  if(!frame)throw new Error('타임캡슐 프레임을 찾지 못했어요.');
-  const images=await loadFrameImages(frame,src=>withTimeout(loadImage(src),20000,'타임캡슐 프레임을 불러오지 못했어요. 다시 시도해 주세요.'));
-  selected={...prepareFrame(frame,images.image),displaySrc:images.displaySrc,originalImage:images.original};
-  $('overlay').src=images.displaySrc;
-  updateShotMode();
- }catch(error){status(error.message,true);}
- finally{initializing=false;controls();}
-}
 try{if(phase==='intro')cameraDeviceId=sessionStorage.getItem('yonsei-camera-id')||'';}catch{}
-await init();
+controls();
 
 async function apiJSON(url,options,timeoutMs=45000){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);try{const r=await fetch(url,{...options,signal:controller.signal});const d=await r.json();if(!r.ok){const error=new Error(d.error||'QR 저장 실패');error.status=r.status;throw error;}return d;}catch(e){if(e.name==='AbortError')throw new Error('QR 저장 응답이 늦어지고 있어요. 연결을 확인한 뒤 다시 시도해 주세요.');throw e;}finally{clearTimeout(timeout);}}
 async function ensureQrAlbum(revision){
@@ -542,12 +549,11 @@ async function ensureQrAlbum(revision){
 function drawAlbumQR(canvas,id){
  const url=compactGalleryUrl(id,location.href);
  const qr=qrcode(0,'M');qr.addData(url);qr.make();
- const count=qr.getModuleCount(),shortSide=Math.min(canvas.width,canvas.height);
- const unit=Math.max(1,Math.round(shortSide*.13/(count+8)));
- const size=(count+8)*unit,margin=Math.round(shortSide*.02);
- const left=canvas.width-size-margin,top=canvas.height-size-margin,c=canvas.getContext('2d');
+ // The approved design reserves 123 square pixels at (453, 1629) on each strip.
+ const count=qr.getModuleCount(),box=123,unit=Math.max(1,Math.floor(box/(count+8)));
+ const size=box,left=453,top=1629,c=canvas.getContext('2d'),pad=Math.floor((box-count*unit)/2);
  c.fillStyle='#fff';c.fillRect(left,top,size,size);c.fillStyle='#000';
- for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))c.fillRect(left+(col+4)*unit,top+(row+4)*unit,unit,unit);
+ for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))c.fillRect(left+pad+col*unit,top+pad+row*unit,unit,unit);
 }
 async function encodeOriginals(session){
  const {photos,originalJpegs}=session;
