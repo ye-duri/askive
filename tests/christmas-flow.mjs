@@ -17,11 +17,12 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
  if(proof)await mkdir(proof,{recursive:true});
- const snap=async name=>{if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
+ const snap=async name=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
  for(const [j,frame] of ['butter','blue','red'].entries()){
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
-  if(j===0){await snap('01-intro');
-   for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024]]){
+  if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
+   assert(await page.locator('#intro-title').evaluate(el=>el.getBoundingClientRect().width>500));await snap('01-intro');
+   for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024],['compact',320,568],['phone-landscape',844,390]]){
     await page.setViewportSize({width,height});await page.reload();await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('.opening img')].map(i=>i.decode()));});await page.locator('#intro-start').waitFor();
     assert(await page.evaluate(()=>{const e=document.querySelector('#intro-start').getBoundingClientRect();return e.bottom<=innerHeight&&e.top>=0&&document.documentElement.scrollWidth<=innerWidth;}));
     await snap('01-intro-'+name);
@@ -30,7 +31,11 @@ try{
   await page.locator('#intro-panel').click({position:{x:7,y:14}});
   assert.equal(await page.locator('.winter-frame').count(),3);assert(await page.locator('#picker-start').isDisabled());assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
-  if(j===0){await page.locator('#picker-back').click();await page.locator('#intro-start').press('Enter');}
+  if(j===0){
+   await page.evaluate(()=>document.fonts.ready);
+   assert(await page.locator('#picker-title').evaluate(el=>getComputedStyle(el).fontFamily.includes('ChristmasSerif')&&document.fonts.check('800 30px ChristmasSerif',el.textContent)));
+   assert.equal(await page.locator('.picker-foot').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+   await snap('02-frames-start');await page.locator('#picker-back').click();await page.locator('#intro-start').press('Enter');}
   await page.locator('[data-frame="'+frame+'"]').click();
   await page.waitForFunction(()=>!document.querySelector('#picker-start').disabled);
   assert.equal(await page.evaluate(()=>window.cameraCalls),0);
@@ -59,7 +64,7 @@ try{
    return [g.width,g.height,p.width,p.height,same/total,dark/total];
   },[galleryImg,print]);assert.deepEqual(result.slice(0,4),[600,1776,1200,1776]);assert(result[4]>.99 && result[5]>.18);
   const meta=await (await page.request.get(base+'/api/gallery/albums/'+id)).json();assert.deepEqual(meta.photoIndexes,[8,0,1,2,3,4,5]);
-  if(j===0)await snap('05-result');await page.locator('#print-open').click();await page.locator('#print-receipt.is-complete').waitFor();if(j===0)await snap('06-receipt');
+  assert.equal(await page.locator('.studio-top').evaluate(el=>getComputedStyle(el).backgroundImage),'none');if(j===0)await snap('05-result');await page.locator('#print-open').click();await page.locator('#print-receipt.is-complete').waitFor();if(j===0)await snap('06-receipt');
   if(process.env.TEST_PRINT_PASSWORD){
    const admin=await page.context().newPage();
    try{

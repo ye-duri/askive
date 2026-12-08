@@ -1,6 +1,6 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {christmasFrames, printPair} from './christmas/frames.mjs?v=cherry-snow';
+import {christmasFrames, printPair} from './christmas/frames.mjs?v=ruby-snowbank';
 import {createShootingMusic} from './shooting-music.js';
 const shootingMusic=createShootingMusic();
 import {withTimeout, waitForVideo} from './media-ready.mjs';
@@ -394,7 +394,7 @@ async function chooseFrame(frame){
   const img=await withTimeout(loadImage(frame.src),15000,'프레임을 불러오지 못했어요.');
   if(turn!==choiceVersion||phase!=='frames')return;
   selected=prepareFrame(frame,img);$('overlay').src=frame.src;
-  $('picker-info').textContent=frame.name+' · 준비되면 촬영을 시작해 주세요.';
+  $('picker-info').textContent=frame.name+' 선택 완료';
  }catch{if(turn===choiceVersion)$('picker-info').textContent='프레임을 불러오지 못했어요. 프레임을 다시 눌러 주세요.';}
  finally{if(turn===choiceVersion){loadingChoice=false;controls();}}
 }
