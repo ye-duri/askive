@@ -301,7 +301,7 @@ function updateSelectionClock(){
  $('selection-status').textContent='선택 시간이 끝났어요. 사진을 자동 완성합니다.';
  $('finish-selection').onclick();
 }
-document.addEventListener('visibilitychange',()=>{if(selecting)shootingMusic.selectionVisibility(document.hidden);if(!document.hidden)updateSelectionClock();});
+document.addEventListener('visibilitychange',()=>{if(selecting||blob)shootingMusic.selectionVisibility(document.hidden);if(!document.hidden)updateSelectionClock();});
 function openSelection() {
   phase='shoot';selecting=true; $('result').hidden=true; $('result-actions').hidden=true;
   $('stage-label').textContent='03 / 사진 선택';renderSelection();controls();window.scrollTo(0,0);startSelectionClock();
@@ -344,7 +344,7 @@ for(const name of ['original','bright','vivid','mono']) $('filter-'+name).onclic
 $('photo-filter').onchange=()=>{if(!busy)renderSelection();};
 $('finish-selection').onclick=async()=>{
   if(!selecting||busy||selectedCount()!==cutCount||!shotSession||shotSession.photos.length!==CAPTURE_TOTAL)return;
-  stopSelectionClock();shootingMusic.fadeOut();busy=true;const revision=sessionRun;
+  stopSelectionClock();busy=true;const revision=sessionRun;
   try{
     renderSelection();controls();
     await new Promise(resolve=>setTimeout(resolve,32));if(revision!==sessionRun)return;
@@ -512,6 +512,7 @@ function showPrintCompletion(revision){
 }
 $('print-open').onclick=async()=>{
  if(busy||nativePrintBusy||!blob||!album)return;
+ shootingMusic.fadeOut();
  const revision=sessionRun;nativePrintBusy=true;printing=true;externalActionStarted=Date.now();controls();
  $('print-receipt').classList.remove('is-complete');
  $('print-receipt-title').textContent='인쇄 사진을 접수하고 있어요.';

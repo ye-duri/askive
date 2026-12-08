@@ -137,11 +137,17 @@ try{
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
   await page.waitForFunction(at=>window.cues.filter(c=>c===at).length===1,clips.ready[0]);
-  await page.waitForFunction(()=>window.music.paused&&window.music.muted);
+  // Wait past the old fade-out, including when selection auto-completes.
+  const resultTime=await page.evaluate(()=>window.music.currentTime);
+  await page.waitForFunction(t=>{
+   const a=window.music;
+   return !a.paused&&!a.muted&&(a.currentTime-t+a.duration)%a.duration>1.1;
+  },resultTime);
+  assert.equal(await page.evaluate(()=>window.musicCalls),calls);
   if(j>=3){
    if(j===3)await page.locator('#retake').click();
    else {await page.clock.setFixedTime(new Date(await page.evaluate(()=>Date.now())+121000));await page.locator('#idle-end').click();}
-   await assertHome();const before=await page.evaluate(()=>window.cameraCalls);
+   await assertHome();assert(await page.evaluate(()=>window.music.paused&&window.music.muted));const before=await page.evaluate(()=>window.cameraCalls);
    await page.locator('#intro-panel').click({position:{x:7,y:14}});
    assert(await page.locator('#frame-picker').isVisible());assert(await page.locator('#picker-start').isDisabled());
    assert.equal(await page.evaluate(()=>window.cameraCalls),before);
@@ -160,7 +166,9 @@ try{
    return [g.width,g.height,p.width,p.height,same/total,dark/total];
   },[galleryImg,print]);assert.deepEqual(result.slice(0,4),[600,1776,1200,1776]);assert(result[4]>.99 && result[5]>.18);
   const meta=await (await page.request.get(base+'/api/gallery/albums/'+id)).json();assert.deepEqual(meta.photoIndexes,[8,0,1,2,3,4,5]);
-  assert.equal(await page.locator('.studio-top').evaluate(el=>getComputedStyle(el).backgroundImage),'none');if(j===0)await snap('05-result');await page.locator('#print-open').click();await page.locator('#print-receipt.is-complete').waitFor();if(j===0)await snap('06-receipt');
+  assert.equal(await page.locator('.studio-top').evaluate(el=>getComputedStyle(el).backgroundImage),'none');if(j===0)await snap('05-result');await page.locator('#print-open').click();
+  await page.waitForFunction(()=>window.music.paused&&window.music.muted,undefined,{timeout:3000});
+  await page.locator('#print-receipt.is-complete').waitFor();if(j===0)await snap('06-receipt');
   if(process.env.TEST_PRINT_PASSWORD){
    const admin=await page.context().newPage();
    try{
