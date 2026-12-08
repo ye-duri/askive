@@ -1,4 +1,5 @@
-// The selected recording stays in this browser. Only the bell cues ship with the app.
+// The event track is available to every device. An optional local override stays in IndexedDB.
+const defaultURL=new URL('./good-news-instrumental.m4a',import.meta.url).href;
 async function storeTrack(mode, operation) {
  const db=await new Promise((resolve,reject)=>{
   const request=indexedDB.open('yonsei-christmas-music',1);
@@ -27,25 +28,28 @@ function validate(file){
   player.onerror=()=>finish(false);player.preload='metadata';player.src=url;
  });
 }
-export function createDeviceMusic() {
+export function createDeviceMusic(onBlocked=()=>{}) {
  const audio=new Audio();audio.preload='none';audio.loop=true;
  let url='',name='',gain=null,source=null,ctx=null,state='idle',endTimer=0,fallbackRamp=0;
- const level=.32;
+ const level=.32;let attempt=0;
+ audio.src=defaultURL;
+ function warm(){if(audio.preload==='none'){audio.preload='auto';audio.load();}}
  function stop(){
-  clearTimeout(endTimer);clearInterval(fallbackRamp);state='idle';audio.pause();audio.muted=true;
+  attempt++;onBlocked(false);clearTimeout(endTimer);clearInterval(fallbackRamp);state='idle';audio.pause();audio.muted=true;
   if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.value=0;}
  }
  function use(record){
-  stop();audio.removeAttribute('src');audio.load();
   if(url)URL.revokeObjectURL(url);
   url=record?.file?URL.createObjectURL(record.file):'';name=record?.name||'';
-  if(url)audio.src=url;
+  // A slow IndexedDB read must never interrupt a countdown already in progress.
+  if(state==='idle')audio.src=url||defaultURL;
  }
  const ready=storeTrack('readonly',s=>s.get('capture')).then(record=>{if(record)use(record);});
  // Storage may be disabled on a shared device. Photos still work in that case.
  void ready.catch(()=>{});
  function prepare(context){
-  if(!url||state!=='idle')return;
+  if(state!=='idle')return;
+  if(audio.src!==(url||defaultURL))audio.src=url||defaultURL;
   if(context&&!source){
    try{
     const g=context.createGain();g.gain.value=0;g.connect(context.destination);
@@ -58,21 +62,32 @@ export function createDeviceMusic() {
   state='primed';void audio.play().catch(()=>{});
  }
  function start(context){
-  if(!url||state==='playing')return;
+  if(state==='playing')return;
   if(state!=='primed')prepare(context);
   if(state!=='primed')return;
   try{audio.currentTime=0;}catch{}
   if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(level,ctx.currentTime+.2);}
   audio.volume=gain?1:level;audio.muted=false;state='playing';
-  void audio.play().catch(()=>{});
+  playAudibly();
+ }
+ function playAudibly(){
+  const n=++attempt;
+  const resume=ctx&&ctx.state!=='running'?ctx.resume():Promise.resolve();
+  void Promise.all([resume,audio.play()]).then(()=>{if(n===attempt&&state==='playing')onBlocked(false);})
+   .catch(()=>{if(n===attempt&&state==='playing')onBlocked(true);});
+ }
+ function retry(){
+  if(state!=='playing')return;
+  if(audio.error)audio.load();
+  playAudibly();
  }
  function selectionVisibility(hidden){
-  if(hidden&&state==='playing'){state='suspended';audio.pause();}
-  else if(!hidden&&state==='suspended'){state='playing';void audio.play().catch(()=>{});}
+  if(hidden&&state==='playing'){attempt++;state='suspended';audio.pause();}
+  else if(!hidden&&state==='suspended'){state='playing';playAudibly();}
  }
  function fadeOut(){
   if(state!=='playing'){stop();return;}
-  state='fading';
+  attempt++;onBlocked(false);state='fading';
   const duration=.95;
   if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setValueAtTime(gain.gain.value,ctx.currentTime);gain.gain.linearRampToValueAtTime(0,ctx.currentTime+duration);}
   else {const begin=performance.now();fallbackRamp=setInterval(()=>{audio.volume=Math.max(0,level*(1-(performance.now()-begin)/(duration*1000)));},40);}
@@ -86,16 +101,16 @@ export function createDeviceMusic() {
  async function remove(){
   await ready;await storeTrack('readwrite',s=>s.delete('capture'));use(null);
  }
- return {ready,prepare,start,fadeOut,selectionVisibility,stop,save,remove,get name(){return name;}};
+ return {ready,warm,prepare,start,retry,fadeOut,selectionVisibility,stop,save,remove,get name(){return name;}};
 }
 export async function bindMusicSettings(music,panel){
  panel.hidden=false;
  const input=panel.querySelector('input'),remove=panel.querySelector('button'),message=panel.querySelector('[role=status]');
  const lock=on=>{input.disabled=on;remove.disabled=on||!music.name;};
- const describe=()=>{message.textContent=music.name?'등록된 반주 · '+music.name:'등록된 반주가 없어요.';};
+ const describe=()=>{message.textContent=music.name?'등록된 반주 · '+music.name:'기본 반주 · 달빛마을 Good News (Instrumental)';};
  lock(true);
  try{await music.ready;describe();lock(false);}
- catch{message.textContent='브라우저 저장소를 열 수 없어 반주를 등록할 수 없어요.';return;}
+ catch{message.textContent='기본 반주 Good News가 재생돼요. 이 브라우저에서는 개별 파일을 저장할 수 없어요.';return;}
  input.onchange=async()=>{
   const file=input.files[0];if(!file)return;
   lock(true);message.textContent='반주를 확인하고 있어요.';

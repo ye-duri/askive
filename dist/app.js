@@ -1,11 +1,11 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=frame-colour-names';
-import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs';
+import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=good-news';
 import {createChristmasCues} from './christmas/sounds.mjs?v=single-welcome';
 const winterCues=createChristmasCues();
 void winterCues.warm();
-const shootingMusic=createDeviceMusic();
+const shootingMusic=createDeviceMusic(blocked=>{document.getElementById('music-retry').hidden=!blocked;});
 import {withTimeout, waitForVideo} from './media-ready.mjs';
 const $ = id => document.getElementById(id);
 const video = $('video');
@@ -387,7 +387,7 @@ $('start').onclick = openShooting;
 $('permission-start').onclick=()=>startCamera();
 function enterPicker(){
  if(phase!=='intro')return;
- phase='frames';controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
+ shootingMusic.warm();phase='frames';controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
 }
 // Only an action on the poster can start a session. A finishing click bubbles from a different panel.
 $('intro-panel').addEventListener('click',()=>{if(phase==='intro'&&!initializing&&!document.querySelector('dialog[open]'))enterPicker();});
@@ -449,6 +449,7 @@ async function openShooting(){
 }
 video.addEventListener('loadeddata',controls);
 $('capture-resume').onclick = capture;
+$('music-retry').onclick=()=>shootingMusic.retry();
 
 $('save').onclick = () => {if(blob) {download(blob,filename('png'));status('사진 저장을 요청했어요. 다운로드 또는 사진 앱을 확인해 주세요.');}};
 function resetSession(message='이용이 종료됐어요. 사진을 지웠습니다.') {

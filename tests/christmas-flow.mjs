@@ -21,8 +21,14 @@ try{
   window.cues=[];window.musicCalls=0;
   const bufferStart=AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start=function(...args){if(args.length===3)window.cues.push(args[1]);return bufferStart.apply(this,args);};
+  const create=AudioContext.prototype.createMediaElementSource;
+  AudioContext.prototype.createMediaElementSource=function(el){
+   const node=create.call(this,el),connect=node.connect.bind(node),meter=this.createAnalyser();
+   node.connect=dest=>{const result=connect(dest);dest.connect(meter);window.musicMeter=meter;return result;};
+   return node;
+  };
   const play=HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play=function(...args){if(this instanceof HTMLAudioElement&&this.src.startsWith('blob:')){window.musicCalls++;window.music=this;}return play.apply(this,args);};
+  HTMLMediaElement.prototype.play=function(...args){if(this instanceof HTMLAudioElement){window.musicCalls++;window.music=this;if(window.denyMusic&&window.musicCalls===2){this.pause();return Promise.reject(new DOMException('test playback rejection','NotAllowedError'));}}return play.apply(this,args);};
  });
  const setup=async()=>{
   await page.goto(base+'/?setup=1');
@@ -31,14 +37,16 @@ try{
  };
  await setup();
  const setupStatus=page.locator('#device-music-setup [role=status]');
- assert((await setupStatus.innerText()).includes('없어요'));
+ assert((await setupStatus.innerText()).includes('기본 반주'));
  const wav=await readFile(new URL('../dist/christmas/bells.wav',import.meta.url));
  await page.locator('#device-music-file').setInputFiles({name:'local-test.wav',mimeType:'audio/wav',buffer:wav});
  await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('local-test.wav'));
  await setup();assert((await setupStatus.innerText()).includes('local-test.wav'));
  const isolated=await browser.newPage();await isolated.goto(base+'/?setup=1');
  await isolated.waitForFunction(()=>!document.querySelector('#device-music-file').disabled);
- assert((await isolated.locator('#device-music-setup [role=status]').textContent()).includes('없어요'));await isolated.close();
+ assert((await isolated.locator('#device-music-setup [role=status]').textContent()).includes('기본 반주'));await isolated.close();
+ await page.locator('#device-music-setup button').click();
+ await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('기본 반주'));
  if(proof)await mkdir(proof,{recursive:true});
  const snap=async name=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
  const assertFont=async(selector,family,weight)=>{
@@ -55,6 +63,7 @@ try{
   assert.equal(await page.evaluate(()=>window.scrollY),0);
  };
  for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
+  if(j===3){await setup();await page.locator('#device-music-file').setInputFiles({name:'local-test.wav',mimeType:'audio/wav',buffer:wav});await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('local-test.wav'));}
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   assert(await page.locator('#device-music-setup').isHidden());
   if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
@@ -96,10 +105,13 @@ try{
   assert.equal(await page.locator('#picker-info').innerText(),({butter:'버터',blue:'블루',red:'레드'})[frame]+' 선택 완료');
   assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   if(j===0){await snap('02-frames');await page.setViewportSize({width:390,height:844});await snap('02-mobile');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:1024,height:768});}
+  if(j===4)await page.evaluate(()=>{window.denyMusic=true;});
   await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();assert.equal((await page.locator('#overlay').getAttribute('src')).split('?')[0],'christmas/'+frame+'.png');
-  const withMusic=j<4;
-  if(withMusic)await page.waitForFunction(()=>window.music&&!window.music.paused&&!window.music.muted&&window.music.currentTime>0);
-  else assert.equal(await page.evaluate(()=>window.musicCalls),0);
+  if(j===4){await page.locator('#music-retry').click();}
+  await page.waitForFunction(()=>window.music&&!window.music.paused&&!window.music.muted&&window.music.currentTime>0);
+  await page.waitForFunction(()=>{const m=window.musicMeter;if(!m)return false;const b=new Float32Array(m.fftSize);m.getFloatTimeDomainData(b);return b.some(v=>Math.abs(v)>.001);});
+  assert(await page.locator('#music-retry').isHidden());
+  assert(j===3?await page.evaluate(()=>window.music.currentSrc.startsWith('blob:')):await page.evaluate(()=>window.music.currentSrc.endsWith('/good-news-instrumental.m4a')&&Math.abs(window.music.duration-200.43)<.25));
   const calls=await page.evaluate(()=>window.musicCalls);
   if(j===0){await snap('03-camera');await page.waitForFunction(last=>window.cues.includes(last),clips.last[0]);assert.deepEqual(await page.evaluate(()=>window.cues.filter(c=>c!==0)),['prepare','tick','middle','last'].map(k=>clips[k][0]));}
   await page.locator('#capture-admin summary').click();
@@ -108,11 +120,11 @@ try{
    await page.locator('#capture-now').click();
   }
   await page.locator('#selection-panel').waitFor();assert.equal(await page.locator('.photo-choice').count(),6);
-  if(withMusic){assert(await page.evaluate(()=>!window.music.paused&&!window.music.muted));assert.equal(await page.evaluate(()=>window.musicCalls),calls);}
+  assert(await page.evaluate(()=>!window.music.paused&&!window.music.muted));assert.equal(await page.evaluate(()=>window.musicCalls),calls);
   assert.equal(await page.evaluate(at=>window.cues.filter(c=>c===at).length,clips.prepare[0]),1);
   const cuesBefore=await page.evaluate(()=>window.cues.length);
   for(let i=0;i<4;i++)await page.locator('.photo-choice').nth(i).click();
-  if(withMusic){
+  {
    const before=await page.evaluate(()=>window.music.currentTime);
    await page.waitForFunction(time=>!window.music.paused&&window.music.currentTime!==time,before);
    assert.equal(await page.evaluate(()=>window.musicCalls),calls);
@@ -125,7 +137,7 @@ try{
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
   await page.waitForFunction(at=>window.cues.filter(c=>c===at).length===1,clips.ready[0]);
-  if(withMusic)await page.waitForFunction(()=>window.music.paused&&window.music.muted);
+  await page.waitForFunction(()=>window.music.paused&&window.music.muted);
   if(j>=3){
    if(j===3)await page.locator('#retake').click();
    else {await page.clock.setFixedTime(new Date(await page.evaluate(()=>Date.now())+121000));await page.locator('#idle-end').click();}
@@ -133,7 +145,7 @@ try{
    await page.locator('#intro-panel').click({position:{x:7,y:14}});
    assert(await page.locator('#frame-picker').isVisible());assert(await page.locator('#picker-start').isDisabled());
    assert.equal(await page.evaluate(()=>window.cameraCalls),before);
-   if(j===3){await setup();await page.locator('#device-music-setup button').click();await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('없어요'));}
+   if(j===3){await setup();await page.locator('#device-music-setup button').click();await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('기본 반주'));}
    console.log('PASS '+(j===3?'manual':'idle')+' end returns to poster; picker requires a fresh touch');continue;
   }
   const keys=(await readdir(gallery)).filter(k=>k.endsWith('_9.json'));assert.equal(keys.length,j+1);

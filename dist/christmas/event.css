@@ -150,3 +150,5 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
 #device-music-setup summary{cursor:pointer}
 #device-music-setup p{margin:.65rem 0;line-height:1.5;font-size:.95rem}
 #device-music-setup input{display:block;margin:.45rem 0;max-width:100%}
+
+#music-retry:not([hidden]){position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));right:1rem;z-index:12;min-height:44px;background:#fff;color:#203557;border:1px solid #8394ad;box-shadow:0 2px 7px #13264733}
