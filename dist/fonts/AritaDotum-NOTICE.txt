@@ -1,9 +1,0 @@
-이 제작물은 아모레퍼시픽의 아리따글꼴을 사용하여 디자인 되었습니다.
-
-아리따돋움 Medium / SemiBold
-제작 · 배포: 아모레퍼시픽
-https://www.apgroup.com/int/ko/about-us/visual-identity/arita-typeface/arita-typeface.html
-
-공식 웹폰트 원본
-https://www.apgroup.com/int/ko/resource/fonts/AritaDotumKR-Medium.woff2
-https://www.apgroup.com/int/ko/resource/fonts/AritaDotumKR-SemiBold.woff2
