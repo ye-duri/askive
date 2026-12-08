@@ -51,7 +51,7 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
     animation:opening-snowfall var(--duration) linear infinite;
   }
   .opening-snow::before {
-    --tile-width:326px; --fall:292px; --drift:8px; --duration:14.4s; animation-delay:-5.6s;
+    --tile-width:326px; --fall:292px; --drift:8px; --duration:9s; animation-delay:-3.5s;
     background-image:
       radial-gradient(circle at 12% 15%,#e7f3ffc4 0 .8px,transparent 2px),
       radial-gradient(circle at 55% 35%,#f4faff99 0 1px,transparent 2.3px),
@@ -61,7 +61,7 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
       radial-gradient(circle at 8% 91%,#fff9 0 1px,transparent 2.1px);
   }
   .opening-snow::after {
-    --tile-width:401px; --fall:354px; --drift:-13px; --duration:7.2s; animation-delay:-2.4s;
+    --tile-width:401px; --fall:354px; --drift:-13px; --duration:4.5s; animation-delay:-1.5s;
     background-image:
       radial-gradient(circle at 11% 23%,#ffffffed 0 1.35px,#f3faff8c 2px,transparent 3.4px),
       radial-gradient(circle at 52% 12%,#fff9 0 1px,transparent 2px),
