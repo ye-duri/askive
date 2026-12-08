@@ -2,7 +2,7 @@ import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=frame-colour-names';
 import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs';
-import {createChristmasCues} from './christmas/sounds.mjs?v=sleigh-1';
+import {createChristmasCues} from './christmas/sounds.mjs?v=single-welcome';
 const winterCues=createChristmasCues();
 void winterCues.warm();
 const shootingMusic=createDeviceMusic();

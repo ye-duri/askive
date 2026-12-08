@@ -78,6 +78,7 @@ try{
    await page.setViewportSize({width:1024,height:768});await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();await assertHome();}
   await page.locator('#intro-panel').click({position:{x:7,y:14}});
   await page.waitForFunction(()=>window.cues.includes(0));
+  assert.deepEqual(await page.evaluate(()=>window.cues),[clips.welcome[0]]);
   assert.equal(await page.locator('.winter-frame').count(),3);assert(await page.locator('#picker-start').isDisabled());assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){

@@ -51,12 +51,10 @@ def finish(y,peak):
     y=taper(y,attack=.001,release=.045)
     return y*peak/max(abs(y))
 
-# A pair of soft strokes approaching, then a more open forward-and-back shake.
-a=empty(1.48)
-for at,src,dur,speed,amp in [(0,.561,.25,1.03,.34),(.16,3.849,.31,1.04,.49),
-                              (.48,4.429,.30,.99,.73),(.68,6.534,.67,1.02,1)]:
-    put(a,hit(src,dur,speed),at,amp)
-welcome=finish(a,.60)
+# A single dry sleigh-bell stroke. Keep the rest of its bank slot silent so
+# existing camera/countdown/completion cue offsets stay sample-for-sample stable.
+welcome=empty(1.48)
+put(welcome,hit(6.534,.46,1.02),0,.55)
 p=empty(.68);put(p,hit(2.342,.21,1.07),0,.47);put(p,hit(2.945,.40,.99),.14,.8)
 prepare=finish(p,.35)
 def count(hz,duration,src,strength):
