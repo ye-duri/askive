@@ -1,7 +1,7 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=frame-colour-names';
-import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=good-news';
+import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=picker-start';
 import {createChristmasCues} from './christmas/sounds.mjs?v=single-welcome';
 const winterCues=createChristmasCues();
 void winterCues.warm();
@@ -191,7 +191,7 @@ function updateShotMode() {
   controls();
 }
 function cancelCountdown() {
-  winterCues.stop();shootingMusic.stop();
+  winterCues.stop();
   countdownRun++; automatic=false; busy = false; $('countdown').hidden = true;
   $('shot-progress').textContent = `${shotSession?.taken || 0} / ${CAPTURE_TOTAL}장 완료 · 이번 촬영을 취소했어요.`; controls();
 }
@@ -301,7 +301,7 @@ function updateSelectionClock(){
  $('selection-status').textContent='선택 시간이 끝났어요. 사진을 자동 완성합니다.';
  $('finish-selection').onclick();
 }
-document.addEventListener('visibilitychange',()=>{if(selecting||blob)shootingMusic.selectionVisibility(document.hidden);if(!document.hidden)updateSelectionClock();});
+document.addEventListener('visibilitychange',()=>{shootingMusic.setHidden(document.hidden);if(!document.hidden)updateSelectionClock();});
 function openSelection() {
   phase='shoot';selecting=true; $('result').hidden=true; $('result-actions').hidden=true;
   $('stage-label').textContent='03 / 사진 선택';renderSelection();controls();window.scrollTo(0,0);startSelectionClock();
@@ -319,7 +319,6 @@ async function capture() {
  if(!canCapture()||automatic)return;
  status('');
  if(!shotSession){winterCues.stop();void winterCues.play(buttonAudio,'prepare');}
- shootingMusic.start(buttonAudio);
  $('capture-admin').open=false;automatic=true;busy=true;const run=++countdownRun;const revision=sessionRun;
  if(!shotSession)shotSession={photos:[],taken:0,originalJpegs:[]};controls();
  try {
@@ -337,7 +336,7 @@ async function capture() {
   $('camera-state').textContent='촬영 완료';
   chosen=[];activeSlot=-1;busy=false;automatic=false;
   openSelection();
- }catch(e){shootingMusic.stop();status(e.message||'촬영을 이어갈 수 없어요. 연결을 확인해 주세요.',true);}
+ }catch(e){status(e.message||'촬영을 이어갈 수 없어요. 연결을 확인해 주세요.',true);}
  finally{if(run===countdownRun){busy=false;automatic=false;$('countdown').hidden=true;controls();}}
 }
 for(const name of ['original','bright','vivid','mono']) $('filter-'+name).onclick=()=>{if(!busy){$('photo-filter').value=name;renderSelection();}};
@@ -387,7 +386,7 @@ $('start').onclick = openShooting;
 $('permission-start').onclick=()=>startCamera();
 function enterPicker(){
  if(phase!=='intro')return;
- shootingMusic.warm();phase='frames';controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
+ phase='frames';shootingMusic.start(buttonAudio);controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
 }
 // Only an action on the poster can start a session. A finishing click bubbles from a different panel.
 $('intro-panel').addEventListener('click',()=>{if(phase==='intro'&&!initializing&&!document.querySelector('dialog[open]'))enterPicker();});
@@ -432,12 +431,10 @@ async function openShooting(){
  if(!selected||cameraBusy||busy||selecting||blob)return;
  const revision=sessionRun;
  phase='shoot';
- shootingMusic.prepare(buttonAudio);
  updateShotMode();window.scrollTo(0,0);
  await startCamera();
  if(revision!==sessionRun||phase!=='shoot')return;
  if(!stream){
-   shootingMusic.stop();
    phase='permission';cameraAccessGranted=false;cameraDeviceId='';
    renderCameras();controls();
    $('permission-status').textContent=$('status').textContent;

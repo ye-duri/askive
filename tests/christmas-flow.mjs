@@ -28,7 +28,7 @@ try{
    return node;
   };
   const play=HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play=function(...args){if(this instanceof HTMLAudioElement){window.musicCalls++;window.music=this;if(window.denyMusic&&window.musicCalls===2){this.pause();return Promise.reject(new DOMException('test playback rejection','NotAllowedError'));}}return play.apply(this,args);};
+  HTMLMediaElement.prototype.play=function(...args){if(this instanceof HTMLAudioElement){window.musicCalls++;window.music=this;if(window.denyMusic&&window.musicCalls===1){this.pause();return Promise.reject(new DOMException('test playback rejection','NotAllowedError'));}}return play.apply(this,args);};
  });
  const setup=async()=>{
   await page.goto(base+'/?setup=1');
@@ -85,9 +85,18 @@ try{
     await snap('01-intro-'+name);
    }
    await page.setViewportSize({width:1024,height:768});await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();await assertHome();}
+  assert.equal(await page.evaluate(()=>window.musicCalls),0,'Poster stays silent before the first tap');
+  if(j===4)await page.evaluate(()=>{window.denyMusic=true;});
   await page.locator('#intro-panel').click({position:{x:7,y:14}});
   await page.waitForFunction(()=>window.cues.includes(0));
   assert.deepEqual(await page.evaluate(()=>window.cues),[clips.welcome[0]]);
+  if(j===4)await page.locator('#music-retry').click();
+  const audibleInPicker=()=>page.waitForFunction(()=>{
+   const a=window.music,m=window.musicMeter;if(!a||a.paused||a.muted||!m)return false;
+   const b=new Float32Array(m.fftSize);m.getFloatTimeDomainData(b);return b.some(v=>Math.abs(v)>.001);
+  });
+  await audibleInPicker();
+  assert.equal(await page.evaluate(()=>window.musicCalls),j===4?2:1);
   assert.equal(await page.locator('.winter-frame').count(),3);assert(await page.locator('#picker-start').isDisabled());assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){
@@ -99,20 +108,23 @@ try{
    assert.equal(await page.locator('.winter-frame small').count(),0);
    assert(await page.getByRole('img',{name:'Yonsei Studio'}).evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
    assert.equal(await page.locator('.picker-foot').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
-   await snap('02-frames-start');await page.locator('#picker-back').click();await assertHome();await page.locator('#intro-start').press('Enter');}
+   await snap('02-frames-start');await page.locator('#picker-back').click();await assertHome();
+   assert(await page.evaluate(()=>window.music.paused&&window.music.muted));await page.locator('#intro-start').press('Enter');await audibleInPicker();
+   await page.locator('[data-frame="red"]').click();}
+  const calls=await page.evaluate(()=>window.musicCalls);
   await page.locator('[data-frame="'+frame+'"]').click();
   await page.waitForFunction(()=>!document.querySelector('#picker-start').disabled);
   assert.equal(await page.locator('#picker-info').innerText(),({butter:'버터',blue:'블루',red:'레드'})[frame]+' 선택 완료');
   assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   if(j===0){await snap('02-frames');await page.setViewportSize({width:390,height:844});await snap('02-mobile');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:1024,height:768});}
-  if(j===4)await page.evaluate(()=>{window.denyMusic=true;});
+  const pickerTime=await page.evaluate(()=>window.music.currentTime);
   await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();assert.equal((await page.locator('#overlay').getAttribute('src')).split('?')[0],'christmas/'+frame+'.png');
-  if(j===4){await page.locator('#music-retry').click();}
+  assert.equal(await page.evaluate(()=>window.musicCalls),calls,'Capture must not restart the song');
+  if(j!==3)assert(await page.evaluate(t=>window.music.currentTime>=t,pickerTime));
   await page.waitForFunction(()=>window.music&&!window.music.paused&&!window.music.muted&&window.music.currentTime>0);
   await page.waitForFunction(()=>{const m=window.musicMeter;if(!m)return false;const b=new Float32Array(m.fftSize);m.getFloatTimeDomainData(b);return b.some(v=>Math.abs(v)>.001);});
   assert(await page.locator('#music-retry').isHidden());
   assert(j===3?await page.evaluate(()=>window.music.currentSrc.startsWith('blob:')):await page.evaluate(()=>window.music.currentSrc.endsWith('/good-news-instrumental.m4a')&&Math.abs(window.music.duration-200.43)<.25));
-  const calls=await page.evaluate(()=>window.musicCalls);
   if(j===0){await snap('03-camera');await page.waitForFunction(last=>window.cues.includes(last),clips.last[0]);assert.deepEqual(await page.evaluate(()=>window.cues.filter(c=>c!==0)),['prepare','tick','middle','last'].map(k=>clips[k][0]));}
   await page.locator('#capture-admin summary').click();
   for(let i=0;i<6;i++){

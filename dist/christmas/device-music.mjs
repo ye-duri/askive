@@ -33,7 +33,6 @@ export function createDeviceMusic(onBlocked=()=>{}) {
  let url='',name='',gain=null,source=null,ctx=null,state='idle',endTimer=0,fallbackRamp=0;
  const level=.32;let attempt=0;
  audio.src=defaultURL;
- function warm(){if(audio.preload==='none'){audio.preload='auto';audio.load();}}
  function stop(){
   attempt++;onBlocked(false);clearTimeout(endTimer);clearInterval(fallbackRamp);state='idle';audio.pause();audio.muted=true;
   if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.value=0;}
@@ -41,13 +40,13 @@ export function createDeviceMusic(onBlocked=()=>{}) {
  function use(record){
   if(url)URL.revokeObjectURL(url);
   url=record?.file?URL.createObjectURL(record.file):'';name=record?.name||'';
-  // A slow IndexedDB read must never interrupt a countdown already in progress.
+  // A slow IndexedDB read must never interrupt music that has already started.
   if(state==='idle')audio.src=url||defaultURL;
  }
  const ready=storeTrack('readonly',s=>s.get('capture')).then(record=>{if(record)use(record);});
  // Storage may be disabled on a shared device. Photos still work in that case.
  void ready.catch(()=>{});
- function prepare(context){
+ function start(context){
   if(state!=='idle')return;
   if(audio.src!==(url||defaultURL))audio.src=url||defaultURL;
   if(context&&!source){
@@ -56,15 +55,7 @@ export function createDeviceMusic(onBlocked=()=>{}) {
     const s=context.createMediaElementSource(audio);s.connect(g);source=s;ctx=context;gain=g;
    }catch{}
   }
-  // Unlock audible media during the start gesture on Safari. The gain keeps
-  // camera setup silent, so no unmute gesture is needed when countdown begins.
-  audio.muted=!gain;audio.volume=gain?1:0;try{audio.currentTime=0;}catch{}
-  state='primed';void audio.play().catch(()=>{});
- }
- function start(context){
-  if(state==='playing')return;
-  if(state!=='primed')prepare(context);
-  if(state!=='primed')return;
+  // Called directly from the poster tap so audible playback has a user gesture on iPad.
   try{audio.currentTime=0;}catch{}
   if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(level,ctx.currentTime+.2);}
   audio.volume=gain?1:level;audio.muted=false;state='playing';
@@ -81,7 +72,7 @@ export function createDeviceMusic(onBlocked=()=>{}) {
   if(audio.error)audio.load();
   playAudibly();
  }
- function selectionVisibility(hidden){
+ function setHidden(hidden){
   if(hidden&&state==='playing'){attempt++;state='suspended';audio.pause();}
   else if(!hidden&&state==='suspended'){state='playing';playAudibly();}
  }
@@ -101,7 +92,7 @@ export function createDeviceMusic(onBlocked=()=>{}) {
  async function remove(){
   await ready;await storeTrack('readwrite',s=>s.delete('capture'));use(null);
  }
- return {ready,warm,prepare,start,retry,fadeOut,selectionVisibility,stop,save,remove,get name(){return name;}};
+ return {ready,start,retry,fadeOut,setHidden,stop,save,remove,get name(){return name;}};
 }
 export async function bindMusicSettings(music,panel){
  panel.hidden=false;
