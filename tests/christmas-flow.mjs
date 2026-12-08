@@ -4,6 +4,7 @@ import {mkdtemp,mkdir,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createApp} from '../server.mjs';
+import {printPDF} from '../mac-print/print-pdf.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const gallery=await mkdtemp(path.join(tmpdir(),'askive-christmas-'));
 const server=createApp({KIOSK_SECRET:'local-christmas-flow-test-only-secret',GALLERY_DIR:gallery});
@@ -12,15 +13,21 @@ const base='http://127.0.0.1:'+server.address().port,proof=process.env.PROOF_DIR
 let browser;
 try{
  browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
- const page=await browser.newPage({viewport:{width:1024,height:768},permissions:['camera']});page.setDefaultTimeout(12000);
+ const context=await browser.newContext({viewport:{width:1024,height:768},permissions:['camera']});const page=await context.newPage();page.setDefaultTimeout(12000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
  if(proof)await mkdir(proof,{recursive:true});
  const snap=async name=>{if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
  for(const [j,frame] of ['butter','blue','red'].entries()){
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
-  if(j===0){await snap('01-intro');await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();}
-  await page.locator('.poster-art').click({position:{x:25,y:40},force:true});
+  if(j===0){await snap('01-intro');
+   for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024]]){
+    await page.setViewportSize({width,height});await page.reload();await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('.opening img')].map(i=>i.decode()));});await page.locator('#intro-start').waitFor();
+    assert(await page.evaluate(()=>{const e=document.querySelector('#intro-start').getBoundingClientRect();return e.bottom<=innerHeight&&e.top>=0&&document.documentElement.scrollWidth<=innerWidth;}));
+    await snap('01-intro-'+name);
+   }
+   await page.setViewportSize({width:1024,height:768});await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();}
+  await page.locator('#intro-panel').click({position:{x:7,y:14}});
   assert.equal(await page.locator('.winter-frame').count(),3);assert(await page.locator('#picker-start').isDisabled());assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){await page.locator('#picker-back').click();await page.locator('#intro-start').press('Enter');}
@@ -53,6 +60,29 @@ try{
   },[galleryImg,print]);assert.deepEqual(result.slice(0,4),[600,1776,1200,1776]);assert(result[4]>.99 && result[5]>.18);
   const meta=await (await page.request.get(base+'/api/gallery/albums/'+id)).json();assert.deepEqual(meta.photoIndexes,[8,0,1,2,3,4,5]);
   if(j===0)await snap('05-result');await page.locator('#print-open').click();await page.locator('#print-receipt.is-complete').waitFor();if(j===0)await snap('06-receipt');
+  if(process.env.TEST_PRINT_PASSWORD){
+   const admin=await page.context().newPage();
+   try{
+    const options={headers:{Origin:base}}, req=admin.request, addr=base+'/api/gallery/';
+    const login=await req.post(addr+'print-login',{...options,data:{password:process.env.TEST_PRINT_PASSWORD}});assert.equal(login.status(),200);
+    const reg=await req.post(addr+'printer-relay/register',{...options,data:{name:'Local physical layout test',password:process.env.TEST_PRINT_PASSWORD}});assert.equal(reg.status(),200);
+    const device=await reg.json(),relay=addr+'printer-relay/'+device.id+'/',auth={Origin:base,Authorization:'Bearer '+device.token};
+    assert.equal((await req.post(relay+'heartbeat',{headers:auth,data:{printers:[{name:'TEST-'+frame,usb:true}]}})).status(),200);
+    await admin.goto(base+'/print/');const card=admin.locator('article[data-id="'+id+'"]');await card.locator('.pair-note').waitFor();
+    assert.equal(await card.locator('input').count(),1);assert.equal(await card.getByLabel('용지 매수').inputValue(),'1');assert.equal(await card.locator('.rotate').count(),0);
+    await admin.locator('#printer').selectOption(device.id+'::TEST-'+frame);
+    await card.locator('canvas:visible').waitFor();
+    const previewOK=await card.evaluate(el=>{const c=el.querySelector('canvas'),i=el.querySelector('img'),r=document.createElement('canvas');r.width=i.naturalWidth;r.height=i.naturalHeight;r.getContext('2d').drawImage(i,0,0);if(c.width!==1200||c.height!==1776||r.width!==1200)return false;const a=c.getContext('2d').getImageData(0,0,1200,1776).data,b=r.getContext('2d').getImageData(0,0,1200,1776).data;return a.every((v,k)=>v===b[k]);});assert(previewOK);
+    await card.locator('button.print').click();await admin.waitForFunction(()=>document.querySelector('#status').textContent.includes('요청했습니다'));
+    const command=(await (await req.get(relay+'commands',{headers:auth})).json()).commands.find(c=>c.album===id);
+    assert(command);assert.deepEqual([command.copies,command.scale,command.rotation,command.qrUrl],[1,100,0,'']);
+    const response=await req.get(relay+'image?album='+id+'&command='+command.id,{headers:auth});assert.equal(response.status(),200);
+    const bytes=await response.body();assert.equal(bytes.toString('base64'),print);
+    const pdf=printPDF(bytes,command.scale,command.rotation).toString('latin1');assert(pdf.includes('/Count 1'));assert(pdf.includes('/Width 1200 /Height 1776'));
+    if(j===0){await admin.goto(base+'/g#'+id);await admin.locator('#gallery-photos figure').first().waitFor();assert.equal(await admin.locator('#gallery-photos figure').count(),7);if(proof)await admin.screenshot({path:path.join(proof,'07-gallery.jpg')});}
+    console.log('PASS '+frame+' operator preview, one-sheet relay payload and Mac PDF');
+   }finally{await admin.close();}
+  }
   await page.locator('#intro-start').waitFor();console.log('PASS '+frame+' picker → six captures → four selected → gallery and duplicate QR print → reset');
  }
  assert.deepEqual(errors,[]);console.log('PASS no browser errors');

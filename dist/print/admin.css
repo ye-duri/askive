@@ -37,3 +37,13 @@ select{font:inherit;padding:10px;border:1px solid #d7cadd;border-radius:10px;col
   main { padding: 20px 14px; }
   .job { padding: 14px; }
 }
+@media screen {
+ body.login-mode { background:linear-gradient(#16244c45,#15274b70),url('../christmas/winter-night.webp') center/cover; }
+ .login-mode header,.login-mode header .brand,.login-mode footer { color:#fff; text-shadow:0 1px 4px #182a4a; }
+ .login-mode .login { background:#fffaf3; border:1px solid #e5d6b7; border-radius:8px; }
+ .login .login-mascot { display:flex; align-items:center; justify-content:center; height:55px; margin:0 auto 6px; background:none; }
+ .login .login-mascot img { width:35px; height:auto; filter:brightness(.35) sepia(1) saturate(2); }.login .login-mascot .sparkle { display:none; }
+ .login-mode .login h2 { margin:2px 0 4px; }.login .login-pair { margin:0 0 20px; color:#526078; font-size:14px; }.login .primary,.job .primary { background:#a5243a; border-color:#8b2036; }
+ .paper-guide { padding:12px 16px; background:#f5f6fa; border-left:3px solid #a5243a; color:#253958; font-size:14px; }
+ .paper-guide strong { margin-right:8px; }.pair-note { padding:6px 9px; color:#223654; background:#fff9eb; border-radius:4px; font-size:13px; font-weight:700; }
+}
