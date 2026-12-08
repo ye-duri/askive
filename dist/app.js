@@ -1,6 +1,6 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {christmasFrames, printPair} from './christmas/frames.mjs?v=ruby-velvet-2';
+import {christmasFrames, printPair} from './christmas/frames.mjs?v=reference-crimson-3';
 import {createShootingMusic} from './shooting-music.js';
 const shootingMusic=createShootingMusic();
 import {withTimeout, waitForVideo} from './media-ready.mjs';
