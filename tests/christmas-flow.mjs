@@ -35,6 +35,15 @@ try{
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
    await assertFont('#intro-start','SUIT','300');
+   const snow=page.locator('.opening-snow');
+   const movingSnow=()=>snow.evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.animationName==='opening-snowfall').length);
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   assert.equal(await snow.getAttribute('aria-hidden'),'true');
+   assert.equal(await snow.evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+   assert.equal(await movingSnow(),2);
+   await page.emulateMedia({reducedMotion:'reduce'});
+   assert(await snow.isHidden());assert.equal(await movingSnow(),0);
+   await page.emulateMedia({reducedMotion:'no-preference'});assert.equal(await movingSnow(),2);
    assert(await page.locator('#intro-start').evaluate(el=>{const css=getComputedStyle(el);return css.borderTopStyle==='solid'&&parseFloat(css.borderTopWidth)>=1;}));
    assert(await page.locator('#intro-title').evaluate(el=>el.getBoundingClientRect().width>500));await snap('01-intro');
    for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024],['compact',320,568],['phone-landscape',844,390]]){
@@ -49,6 +58,8 @@ try{
   if(j===0){
    await page.evaluate(()=>document.fonts.ready);
    await assertFont('#picker-title','SUIT','700');
+   assert(await page.locator('.opening-snow').isHidden());
+   assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>a.animationName==='opening-snowfall').length),0);
    assert.deepEqual(await page.locator('.winter-frame').evaluateAll(cards=>cards.map(c=>c.querySelector('strong').textContent)),['버터','블루','레드']);
    assert.equal(await page.locator('.winter-frame small').count(),0);
    assert(await page.getByRole('img',{name:'Yonsei Studio'}).evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
