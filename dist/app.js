@@ -2,7 +2,7 @@ import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=frame-colour-names';
 import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs';
-import {createChristmasCues} from './christmas/sounds.mjs';
+import {createChristmasCues} from './christmas/sounds.mjs?v=sleigh-1';
 const winterCues=createChristmasCues();
 void winterCues.warm();
 const shootingMusic=createDeviceMusic();
@@ -318,13 +318,14 @@ $('capture-now').onclick=()=>{if(automatic&&phase==='shoot'&&stream&&!cameraBusy
 async function capture() {
  if(!canCapture()||automatic)return;
  status('');
+ if(!shotSession){winterCues.stop();void winterCues.play(buttonAudio,'prepare');}
  shootingMusic.start(buttonAudio);
  $('capture-admin').open=false;automatic=true;busy=true;const run=++countdownRun;const revision=sessionRun;
  if(!shotSession)shotSession={photos:[],taken:0,originalJpegs:[]};controls();
  try {
   while(shotSession.taken<CAPTURE_TOTAL){
    $('shot-progress').textContent=`${shotSession.taken+1} / ${CAPTURE_TOTAL}장 · 포즈를 준비해 주세요`;
-   for(let n=5;n>0;n--){$('countdown').textContent=n;$('countdown').hidden=false;if(n<=3)void winterCues.play(buttonAudio,n===1?'last':'tick');const manual=await waitCaptureTick();if(run!==countdownRun||revision!==sessionRun)return;if(manual)break;}
+   for(let n=5;n>0;n--){$('countdown').textContent=n;$('countdown').hidden=false;if(n<=3)void winterCues.play(buttonAudio,n===1?'last':n===2?'middle':'tick');const manual=await waitCaptureTick();if(run!==countdownRun||revision!==sessionRun)return;if(manual)break;}
    if(!stream||video.readyState<2||!video.videoWidth)throw new Error('카메라 연결을 확인한 뒤 남은 촬영을 이어가 주세요.');
    const photo=document.createElement('canvas');const scale=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight));photo.width=Math.round(video.videoWidth*scale);photo.height=Math.round(video.videoHeight*scale);
    const ctx=photo.getContext('2d');ctx.save();ctx.translate(photo.width,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,photo.width,photo.height);ctx.restore();

@@ -18,6 +18,8 @@
 
 세 프레임 모두 첫 카운트다운에서 반주가 시작됩니다. 여섯 번째 촬영 후에도 같은 재생 위치로 이어지며 사진 선택을 확정하거나 선택 시간이 끝나면 약 1초 동안 소리가 줄어듭니다. 파일이 없는 기기는 배경음 없이 촬영할 수 있습니다. 첫 터치, 카운트다운, 셔터와 사진 완성 효과음은 파일 등록과 별개로 동작합니다.
 
+첫 터치의 썰매 소리와 촬영 시작, 카운트다운, 사진 완성의 방울음은 The Midnite Wolf가 녹음한 [Sleigh bells.wav](https://commons.wikimedia.org/wiki/File:Sleigh_bells.wav) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/))에서 여러 번의 흔들림을 골라 편집했습니다. 짧은 음정과 잔향은 별도로 합성했습니다. `scripts/build-sleigh-sounds.py`로 원 녹음에서 재생 파일을 다시 만들 수 있습니다.
+
 ## 실행
 
 Node 24.21.0 이상 24.x:

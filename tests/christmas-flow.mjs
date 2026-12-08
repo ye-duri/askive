@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {clips} from '../dist/christmas/sounds.mjs';
 import {createRequire} from 'node:module';
 import {mkdtemp,mkdir,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -99,7 +100,7 @@ try{
   if(withMusic)await page.waitForFunction(()=>window.music&&!window.music.paused&&!window.music.muted&&window.music.currentTime>0);
   else assert.equal(await page.evaluate(()=>window.musicCalls),0);
   const calls=await page.evaluate(()=>window.musicCalls);
-  if(j===0){await snap('03-camera');await page.waitForFunction(()=>window.cues.includes(1.24));assert.deepEqual(await page.evaluate(()=>window.cues.filter(c=>c!==0)),[.86,.86,1.24]);}
+  if(j===0){await snap('03-camera');await page.waitForFunction(last=>window.cues.includes(last),clips.last[0]);assert.deepEqual(await page.evaluate(()=>window.cues.filter(c=>c!==0)),['prepare','tick','middle','last'].map(k=>clips[k][0]));}
   await page.locator('#capture-admin summary').click();
   for(let i=0;i<6;i++){
    await page.waitForFunction(n=>document.querySelector('#shot-progress').textContent.startsWith(n+' / 6장 · 포즈'),i+1);
@@ -107,6 +108,7 @@ try{
   }
   await page.locator('#selection-panel').waitFor();assert.equal(await page.locator('.photo-choice').count(),6);
   if(withMusic){assert(await page.evaluate(()=>!window.music.paused&&!window.music.muted));assert.equal(await page.evaluate(()=>window.musicCalls),calls);}
+  assert.equal(await page.evaluate(at=>window.cues.filter(c=>c===at).length,clips.prepare[0]),1);
   const cuesBefore=await page.evaluate(()=>window.cues.length);
   for(let i=0;i<4;i++)await page.locator('.photo-choice').nth(i).click();
   if(withMusic){
@@ -115,13 +117,13 @@ try{
    assert.equal(await page.evaluate(()=>window.musicCalls),calls);
   }
   assert.equal(await page.evaluate(()=>window.cues.length),cuesBefore);
-  assert(!(await page.evaluate(()=>window.cues)).includes(1.62));
+  assert(!(await page.evaluate(()=>window.cues)).includes(clips.ready[0]));
   assert.equal(await page.locator('.preview-slot').count(),4);
   if(j===0){assert(await page.locator('#selection-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='800'));await snap('04-selection');}
   if(j===2)await page.clock.setFixedTime(new Date(Date.now()+91000));
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
-  await page.waitForFunction(()=>window.cues.filter(c=>c===1.62).length===1);
+  await page.waitForFunction(at=>window.cues.filter(c=>c===at).length===1,clips.ready[0]);
   if(withMusic)await page.waitForFunction(()=>window.music.paused&&window.music.muted);
   if(j>=3){
    if(j===3)await page.locator('#retake').click();
