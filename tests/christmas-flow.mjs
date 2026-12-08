@@ -28,7 +28,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#picker-start').disabled);
   assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   if(j===0){await snap('02-frames');await page.setViewportSize({width:390,height:844});await snap('02-mobile');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:1024,height:768});}
-  await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();assert.equal(await page.locator('#overlay').getAttribute('src'),'christmas/'+frame+'.png');
+  await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();assert.equal((await page.locator('#overlay').getAttribute('src')).split('?')[0],'christmas/'+frame+'.png');
   if(j===0)await snap('03-camera');
   await page.locator('#capture-admin summary').click();
   for(let i=0;i<6;i++){
