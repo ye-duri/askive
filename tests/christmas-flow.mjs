@@ -40,7 +40,7 @@ try{
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){
    await page.evaluate(()=>document.fonts.ready);
-   assert(await page.locator('#picker-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='900'&&document.fonts.check('900 30px SUIT',el.textContent)));
+   assert(await page.locator('#picker-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='700'&&document.fonts.check('700 30px SUIT',el.textContent)));
    assert.deepEqual(await page.locator('.winter-frame').evaluateAll(cards=>cards.map(c=>c.querySelector('strong').textContent)),['버터 니트','포스터 블루','크리스마스 레드']);
    assert.equal(await page.locator('.winter-frame small').count(),0);
    assert(await page.getByRole('img',{name:'Yonsei Studio'}).evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
