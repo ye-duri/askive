@@ -1,8 +1,11 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=frame-colour-names';
-import {createShootingMusic} from './shooting-music.js';
-const shootingMusic=createShootingMusic();
+import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs';
+import {createChristmasCues} from './christmas/sounds.mjs';
+const winterCues=createChristmasCues();
+void winterCues.warm();
+const shootingMusic=createDeviceMusic();
 import {withTimeout, waitForVideo} from './media-ready.mjs';
 const $ = id => document.getElementById(id);
 const video = $('video');
@@ -15,6 +18,7 @@ let advanceCapture = null;
 let initializing=false, choice=null, choiceVersion=0, loadingChoice=false;
 let selectionDeadline=0, selectionClock=null;
 let phase = new URLSearchParams(location.search).get('setup')==='1'?'permission':'intro';
+if(phase==='permission')void bindMusicSettings(shootingMusic,$('device-music-setup'));
 let automatic=false, album=null;
 let nativePrintBusy=false;
 
@@ -187,7 +191,7 @@ function updateShotMode() {
   controls();
 }
 function cancelCountdown() {
-  shootingMusic.stop();
+  winterCues.stop();shootingMusic.stop();
   countdownRun++; automatic=false; busy = false; $('countdown').hidden = true;
   $('shot-progress').textContent = `${shotSession?.taken || 0} / ${CAPTURE_TOTAL}장 완료 · 이번 촬영을 취소했어요.`; controls();
 }
@@ -297,7 +301,7 @@ function updateSelectionClock(){
  $('selection-status').textContent='선택 시간이 끝났어요. 사진을 자동 완성합니다.';
  $('finish-selection').onclick();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSelectionClock();});
+document.addEventListener('visibilitychange',()=>{if(selecting)shootingMusic.selectionVisibility(document.hidden);if(!document.hidden)updateSelectionClock();});
 function openSelection() {
   phase='shoot';selecting=true; $('result').hidden=true; $('result-actions').hidden=true;
   $('stage-label').textContent='03 / 사진 선택';renderSelection();controls();window.scrollTo(0,0);startSelectionClock();
@@ -314,13 +318,13 @@ $('capture-now').onclick=()=>{if(automatic&&phase==='shoot'&&stream&&!cameraBusy
 async function capture() {
  if(!canCapture()||automatic)return;
  status('');
- shootingMusic.start(selected);
+ shootingMusic.start(buttonAudio);
  $('capture-admin').open=false;automatic=true;busy=true;const run=++countdownRun;const revision=sessionRun;
  if(!shotSession)shotSession={photos:[],taken:0,originalJpegs:[]};controls();
  try {
   while(shotSession.taken<CAPTURE_TOTAL){
    $('shot-progress').textContent=`${shotSession.taken+1} / ${CAPTURE_TOTAL}장 · 포즈를 준비해 주세요`;
-   for(let n=5;n>0;n--){$('countdown').textContent=n;$('countdown').hidden=false;const manual=await waitCaptureTick();if(run!==countdownRun||revision!==sessionRun)return;if(manual)break;}
+   for(let n=5;n>0;n--){$('countdown').textContent=n;$('countdown').hidden=false;if(n<=3)void winterCues.play(buttonAudio,n===1?'last':'tick');const manual=await waitCaptureTick();if(run!==countdownRun||revision!==sessionRun)return;if(manual)break;}
    if(!stream||video.readyState<2||!video.videoWidth)throw new Error('카메라 연결을 확인한 뒤 남은 촬영을 이어가 주세요.');
    const photo=document.createElement('canvas');const scale=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight));photo.width=Math.round(video.videoWidth*scale);photo.height=Math.round(video.videoHeight*scale);
    const ctx=photo.getContext('2d');ctx.save();ctx.translate(photo.width,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,photo.width,photo.height);ctx.restore();
@@ -328,18 +332,18 @@ async function capture() {
    $('shot-progress').textContent=`${shotSession.taken} / ${CAPTURE_TOTAL}장 촬영 완료`;
    $('flash').classList.remove('active');void $('flash').offsetWidth;$('flash').classList.add('active');showShotPreview();
   }
-  $('flash').classList.remove('active');stopStream();shootingMusic.stop();
+  $('flash').classList.remove('active');stopStream();
   $('camera-state').textContent='촬영 완료';
   chosen=[];activeSlot=-1;busy=false;automatic=false;
   openSelection();
- }catch(e){status(e.message||'촬영을 이어갈 수 없어요. 연결을 확인해 주세요.',true);}
- finally{if(run===countdownRun){shootingMusic.stop();busy=false;automatic=false;$('countdown').hidden=true;controls();}}
+ }catch(e){shootingMusic.stop();status(e.message||'촬영을 이어갈 수 없어요. 연결을 확인해 주세요.',true);}
+ finally{if(run===countdownRun){busy=false;automatic=false;$('countdown').hidden=true;controls();}}
 }
 for(const name of ['original','bright','vivid','mono']) $('filter-'+name).onclick=()=>{if(!busy){$('photo-filter').value=name;renderSelection();}};
 $('photo-filter').onchange=()=>{if(!busy)renderSelection();};
 $('finish-selection').onclick=async()=>{
   if(!selecting||busy||selectedCount()!==cutCount||!shotSession||shotSession.photos.length!==CAPTURE_TOTAL)return;
-  stopSelectionClock();busy=true;const revision=sessionRun;
+  stopSelectionClock();shootingMusic.fadeOut();busy=true;const revision=sessionRun;
   try{
     renderSelection();controls();
     await new Promise(resolve=>setTimeout(resolve,32));if(revision!==sessionRun)return;
@@ -366,6 +370,7 @@ $('finish-selection').onclick=async()=>{
     $('viewfinder').style.aspectRatio=`${canvas.width}/${canvas.height}`;$('viewfinder').style.setProperty('--preview-ratio',String(canvas.width/canvas.height));
     $('result-admin-tools').open=false;$('result').hidden=false;$('result-actions').hidden=false;
     $('shot-progress').textContent='소중한 사진이 완성되었습니다.';$('stage-label').textContent='04 / 사진 완성';
+    void winterCues.play(buttonAudio,'ready');
     status('');
   }catch(e){
     if(revision===sessionRun){
@@ -415,6 +420,7 @@ $('permission-next').onclick=async()=>{
  stopStream();
  try{sessionStorage.setItem('yonsei-camera-id',cameraDeviceId);}catch{}
  if(fromSettings){
+   $('device-music-setup').hidden=true;
    history.replaceState(null,'',location.pathname);
    resetSession();
    return;
@@ -425,10 +431,12 @@ async function openShooting(){
  if(!selected||cameraBusy||busy||selecting||blob)return;
  const revision=sessionRun;
  phase='shoot';
+ shootingMusic.prepare(buttonAudio);
  updateShotMode();window.scrollTo(0,0);
  await startCamera();
  if(revision!==sessionRun||phase!=='shoot')return;
  if(!stream){
+   shootingMusic.stop();
    phase='permission';cameraAccessGranted=false;cameraDeviceId='';
    renderCameras();controls();
    $('permission-status').textContent=$('status').textContent;
@@ -443,7 +451,7 @@ $('capture-resume').onclick = capture;
 
 $('save').onclick = () => {if(blob) {download(blob,filename('png'));status('사진 저장을 요청했어요. 다운로드 또는 사진 앱을 확인해 주세요.');}};
 function resetSession(message='이용이 종료됐어요. 사진을 지웠습니다.') {
-  shootingMusic.stop();
+  winterCues.stop();shootingMusic.stop();
   stopSelectionClock();
   sessionRun++;cameraRun++;countdownRun++;
   stopStream();busy=false;cameraBusy=false;
@@ -591,14 +599,17 @@ async function uploadAlbumPhotos(revision,galleryImage,printImage){
 let buttonAudio = null;
 document.addEventListener('click',event=>{
  const button=event.target instanceof Element?event.target.closest('button'):null;
- if(!event.isTrusted||!button||button.disabled)return;
+ const welcome=event.target instanceof Element && !!event.target.closest('#intro-panel') && phase==='intro'&&!initializing&&!document.querySelector('dialog[open]');
+ if(!event.isTrusted||(!welcome&&(!button||button.disabled||button.closest('#selection-panel'))))return;
+ const revision=sessionRun;
  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch{}
  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
  try{
   if(!buttonAudio||buttonAudio.state==='closed')buttonAudio=new Audio({latencyHint:'interactive'});
   const context=buttonAudio;
   const sound=()=>{
-   if(context.state!=='running')return;
+   if(context.state!=='running'||revision!==sessionRun||document.hidden)return;
+   if(welcome){if(phase==='intro'||phase==='frames')void winterCues.play(context,'welcome');return;}
    const source=context.createBufferSource(),gain=context.createGain(),tone=context.createBiquadFilter();
    const buffer=context.createBuffer(1,Math.ceil(context.sampleRate*.028),context.sampleRate),samples=buffer.getChannelData(0);
    for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*Math.exp(-i/samples.length*7);

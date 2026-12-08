@@ -16,6 +16,28 @@ try{
  const context=await browser.newContext({viewport:{width:1024,height:768},permissions:['camera']});const page=await context.newPage();page.setDefaultTimeout(12000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
+ await page.addInitScript(()=>{
+  window.cues=[];window.musicCalls=0;
+  const bufferStart=AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start=function(...args){if(args.length===3)window.cues.push(args[1]);return bufferStart.apply(this,args);};
+  const play=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(...args){if(this instanceof HTMLAudioElement&&this.src.startsWith('blob:')){window.musicCalls++;window.music=this;}return play.apply(this,args);};
+ });
+ const setup=async()=>{
+  await page.goto(base+'/?setup=1');
+  await page.locator('#device-music-setup summary').click();
+  await page.waitForFunction(()=>!document.querySelector('#device-music-file').disabled);
+ };
+ await setup();
+ const setupStatus=page.locator('#device-music-setup [role=status]');
+ assert((await setupStatus.innerText()).includes('없어요'));
+ const wav=await readFile(new URL('../dist/christmas/bells.wav',import.meta.url));
+ await page.locator('#device-music-file').setInputFiles({name:'local-test.wav',mimeType:'audio/wav',buffer:wav});
+ await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('local-test.wav'));
+ await setup();assert((await setupStatus.innerText()).includes('local-test.wav'));
+ const isolated=await browser.newPage();await isolated.goto(base+'/?setup=1');
+ await isolated.waitForFunction(()=>!document.querySelector('#device-music-file').disabled);
+ assert((await isolated.locator('#device-music-setup [role=status]').textContent()).includes('없어요'));await isolated.close();
  if(proof)await mkdir(proof,{recursive:true});
  const snap=async name=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
  const assertFont=async(selector,family,weight)=>{
@@ -33,6 +55,7 @@ try{
  };
  for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
+  assert(await page.locator('#device-music-setup').isHidden());
   if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
    await assertFont('#intro-start','SUIT','300');
    const snow=page.locator('.opening-snow');
@@ -53,6 +76,7 @@ try{
    }
    await page.setViewportSize({width:1024,height:768});await page.locator('#privacy-open').click();await page.locator('#privacy-close').click();await assertHome();}
   await page.locator('#intro-panel').click({position:{x:7,y:14}});
+  await page.waitForFunction(()=>window.cues.includes(0));
   assert.equal(await page.locator('.winter-frame').count(),3);assert(await page.locator('#picker-start').isDisabled());assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){
@@ -71,24 +95,42 @@ try{
   assert.equal(await page.evaluate(()=>window.cameraCalls),0);
   if(j===0){await snap('02-frames');await page.setViewportSize({width:390,height:844});await snap('02-mobile');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:1024,height:768});}
   await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();assert.equal((await page.locator('#overlay').getAttribute('src')).split('?')[0],'christmas/'+frame+'.png');
-  if(j===0)await snap('03-camera');
+  const withMusic=j<4;
+  if(withMusic)await page.waitForFunction(()=>window.music&&!window.music.paused&&!window.music.muted&&window.music.currentTime>0);
+  else assert.equal(await page.evaluate(()=>window.musicCalls),0);
+  const calls=await page.evaluate(()=>window.musicCalls);
+  if(j===0){await snap('03-camera');await page.waitForFunction(()=>window.cues.includes(1.24));assert.deepEqual(await page.evaluate(()=>window.cues.filter(c=>c!==0)),[.86,.86,1.24]);}
   await page.locator('#capture-admin summary').click();
   for(let i=0;i<6;i++){
    await page.waitForFunction(n=>document.querySelector('#shot-progress').textContent.startsWith(n+' / 6장 · 포즈'),i+1);
    await page.locator('#capture-now').click();
   }
   await page.locator('#selection-panel').waitFor();assert.equal(await page.locator('.photo-choice').count(),6);
+  if(withMusic){assert(await page.evaluate(()=>!window.music.paused&&!window.music.muted));assert.equal(await page.evaluate(()=>window.musicCalls),calls);}
+  const cuesBefore=await page.evaluate(()=>window.cues.length);
   for(let i=0;i<4;i++)await page.locator('.photo-choice').nth(i).click();
+  if(withMusic){
+   const before=await page.evaluate(()=>window.music.currentTime);
+   await page.waitForFunction(time=>!window.music.paused&&window.music.currentTime!==time,before);
+   assert.equal(await page.evaluate(()=>window.musicCalls),calls);
+  }
+  assert.equal(await page.evaluate(()=>window.cues.length),cuesBefore);
+  assert(!(await page.evaluate(()=>window.cues)).includes(1.62));
   assert.equal(await page.locator('.preview-slot').count(),4);
   if(j===0){assert(await page.locator('#selection-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='800'));await snap('04-selection');}
-  await page.locator('#finish-selection').click();await page.locator('#result').waitFor({timeout:45000});
+  if(j===2)await page.clock.setFixedTime(new Date(Date.now()+91000));
+  else await page.locator('#finish-selection').click();
+  await page.locator('#result').waitFor({timeout:45000});
+  await page.waitForFunction(()=>window.cues.filter(c=>c===1.62).length===1);
+  if(withMusic)await page.waitForFunction(()=>window.music.paused&&window.music.muted);
   if(j>=3){
    if(j===3)await page.locator('#retake').click();
-   else {await page.clock.setFixedTime(new Date(Date.now()+121000));await page.locator('#idle-end').click();}
+   else {await page.clock.setFixedTime(new Date(await page.evaluate(()=>Date.now())+121000));await page.locator('#idle-end').click();}
    await assertHome();const before=await page.evaluate(()=>window.cameraCalls);
    await page.locator('#intro-panel').click({position:{x:7,y:14}});
    assert(await page.locator('#frame-picker').isVisible());assert(await page.locator('#picker-start').isDisabled());
    assert.equal(await page.evaluate(()=>window.cameraCalls),before);
+   if(j===3){await setup();await page.locator('#device-music-setup button').click();await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('없어요'));}
    console.log('PASS '+(j===3?'manual':'idle')+' end returns to poster; picker requires a fresh touch');continue;
   }
   const keys=(await readdir(gallery)).filter(k=>k.endsWith('_9.json'));assert.equal(keys.length,j+1);

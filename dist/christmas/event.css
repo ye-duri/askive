@@ -144,3 +144,9 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
   .opening-joy { width:35svh; margin-bottom:3px; }.opening #intro-title { width:50svh; }.opening-signature { padding-top:3px; }.opening-signature img { width:56px; }
   .winter-frame img { height:140px; }.picker-heading h1 { font-size:24px; }
 }
+
+#device-music-setup{grid-column:1/-1;width:100%;max-width:38rem;margin:1rem auto 0;padding:.8rem 1rem;border:1px solid #b7c6dc;border-radius:.65rem;background:#f8fbff;color:#203557;text-align:left}
+#device-music-setup summary,#device-music-setup label{font-weight:650}
+#device-music-setup summary{cursor:pointer}
+#device-music-setup p{margin:.65rem 0;line-height:1.5;font-size:.95rem}
+#device-music-setup input{display:block;margin:.45rem 0;max-width:100%}
