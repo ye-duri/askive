@@ -34,7 +34,7 @@ try{
  for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
-   await assertFont('#intro-start','NanumSquareRound','300');
+   await assertFont('#intro-start','SUIT','300');
    assert(await page.locator('#intro-start').evaluate(el=>{const css=getComputedStyle(el);return css.borderTopStyle==='solid'&&parseFloat(css.borderTopWidth)>=1;}));
    assert(await page.locator('#intro-title').evaluate(el=>el.getBoundingClientRect().width>500));await snap('01-intro');
    for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024],['compact',320,568],['phone-landscape',844,390]]){

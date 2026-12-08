@@ -1,12 +1,4 @@
 /* The camera grid stays shared with the other editions. The scenery and lettering are independent layers. */
-@font-face {
-  font-family:NanumSquareRound; src:url('../fonts/NanumSquareRoundR.woff2') format('woff2');
-  font-style:normal; font-weight:400; font-display:swap;
-}
-@font-face {
-  font-family:NanumSquareRound; src:url('../fonts/NanumSquareRoundL.woff2') format('woff2');
-  font-style:normal; font-weight:300; font-display:swap;
-}
 :root {
   --forest:#233e70; --forest-dark:#182e53; --seal:#aa263e; --paper:#fffcf6; --parchment:#e7eff9;
   --ink:#1d2b49; --cocoa:#4b5b76; --rule:#bdcbdc; --studio-mat:#d4e3f4;
@@ -53,7 +45,7 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
   border:1px solid rgba(242,248,255,.78); border-radius:2px;
   background:linear-gradient(115deg,rgba(240,247,255,.40),rgba(228,240,255,.18) 46%,rgba(238,247,255,.34));
   box-shadow:0 1px 0 rgba(33,68,113,.20); color:#122c50;
-  font:300 clamp(16px,2vw,23px)/1.45 NanumSquareRound,SUIT,sans-serif; font-synthesis:none; letter-spacing:-.025em; word-break:keep-all;
+  font:300 clamp(16px,2vw,23px)/1.45 SUIT,sans-serif; font-synthesis:none; letter-spacing:-.025em; word-break:keep-all;
   text-shadow:none;
 }
 .opening #intro-start::before,.opening #intro-start::after {
