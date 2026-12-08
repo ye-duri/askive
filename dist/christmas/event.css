@@ -37,11 +37,26 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 .night-ornaments i { position:absolute; width:clamp(10px,1.4vw,25px); aspect-ratio:94/98; background:url('star.png') center/contain no-repeat; opacity:.78; }
 .night-ornaments i:nth-child(1) { top:26%; left:16%; }.night-ornaments i:nth-child(2) { top:54%; left:24%; width:9px; }
 .night-ornaments i:nth-child(3) { right:17%; top:34%; width:15px; }.night-ornaments i:nth-child(4) { right:26%; top:61%; width:9px; }
-/* Keep the touch prompt legible directly on the winter sky. */
+/* Let the poster's actual sky and printed grain show through the touch prompt. */
 .opening-prompt { justify-self:center; max-width:100%; text-align:center; }
-.opening #intro-start,.opening #intro-start:hover { display:inline-flex; align-items:center; justify-content:center; width:auto; max-width:100%; min-height:48px; margin:0; padding:9px clamp(12px,2.8vw,36px); border:1.5px solid #243e62; border-radius:3px; box-shadow:none; background:rgba(244,249,255,.85); color:#10264c; font:750 clamp(16px,2vw,23px)/1.45 SUIT,sans-serif; letter-spacing:-.035em; text-shadow:none; word-break:keep-all; }
+.opening #intro-start,.opening #intro-start:hover {
+  display:inline-flex; align-items:center; justify-content:center; gap:clamp(8px,1.3vw,15px);
+  width:auto; max-width:100%; min-height:48px; margin:0; padding:9px clamp(12px,2.3vw,28px);
+  border:1px solid rgba(242,248,255,.78); border-radius:2px;
+  background:linear-gradient(115deg,rgba(240,247,255,.40),rgba(228,240,255,.18) 46%,rgba(238,247,255,.34));
+  box-shadow:0 1px 0 rgba(33,68,113,.20); color:#122c50;
+  font:650 clamp(16px,2vw,23px)/1.45 SUIT,sans-serif; letter-spacing:-.025em; word-break:keep-all;
+  text-shadow:none;
+}
+.opening #intro-start::before,.opening #intro-start::after {
+  content:''; flex:0 0 10px; position:static; display:block; width:10px; height:11px;
+  background:url('star.png') center / contain no-repeat; opacity:.86;
+}
+@media(max-width:480px) {
+  .opening #intro-start::before,.opening #intro-start::after { display:none; }
+}
 .opening #intro-start:focus-visible { outline:2px solid #10264c; outline-offset:4px; }
-#intro-start::after { content:none; }.opening #intro-status:not([hidden]) { margin:4px 0; font-size:13px; }
+.opening #intro-status:not([hidden]) { margin:4px 0; font-size:13px; }
 .opening-signature { display:flex; justify-content:space-between; align-items:center; width:100%; color:#172c53; border-top:1px solid #283e613a; padding-top:9px; }
 .opening-signature img { width:90px; height:auto; filter:brightness(0) saturate(100%) invert(15%) sepia(21%) saturate(1807%) hue-rotate(181deg); }
 .opening-signature span { font-size:9px; }.opening-signature b { padding-left:.6em; }

@@ -1,8 +1,8 @@
 // One four-cut strip is shown on screen. Only the print file contains two copies.
 export const christmasFrames = [
-  {id:'butter',name:'버터 니트',swatch:'#e6ca83'},
-  {id:'blue',name:'포스터 블루',swatch:'#345793'},
-  {id:'red',name:'크리스마스 레드',swatch:'#870e23'}
+  {id:'butter',name:'버터',swatch:'#e6ca83'},
+  {id:'blue',name:'블루',swatch:'#345793'},
+  {id:'red',name:'레드',swatch:'#870e23'}
 ].map(frame=>({...frame,src:`christmas/${frame.id}.png${frame.id==='butter'?'?v=butter-knit-all':frame.id==='red'?'?v=reference-crimson-3':''}`,sample:`christmas/${frame.id}-sample.webp${frame.id==='butter'?'?v=butter-knit-all':frame.id==='red'?'?v=reference-crimson-3':''}`,
   sourceWidth:600,sourceHeight:1776,count:4,slots:[140,487,834,1181].map(y=>[28/600,y/1776,544/600,332/1776])}));
 export function printPair(strip){
