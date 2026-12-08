@@ -4,8 +4,8 @@
   font-style:normal; font-weight:400; font-display:swap;
 }
 @font-face {
-  font-family:NanumSquareRound; src:url('../fonts/NanumSquareRoundB.woff2') format('woff2');
-  font-style:normal; font-weight:700; font-display:swap;
+  font-family:NanumSquareRound; src:url('../fonts/NanumSquareRoundL.woff2') format('woff2');
+  font-style:normal; font-weight:300; font-display:swap;
 }
 :root {
   --forest:#233e70; --forest-dark:#182e53; --seal:#aa263e; --paper:#fffcf6; --parchment:#e7eff9;
@@ -53,7 +53,7 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
   border:1px solid rgba(242,248,255,.78); border-radius:2px;
   background:linear-gradient(115deg,rgba(240,247,255,.40),rgba(228,240,255,.18) 46%,rgba(238,247,255,.34));
   box-shadow:0 1px 0 rgba(33,68,113,.20); color:#122c50;
-  font:400 clamp(16px,2vw,23px)/1.45 NanumSquareRound,SUIT,sans-serif; font-synthesis:none; letter-spacing:-.025em; word-break:keep-all;
+  font:300 clamp(16px,2vw,23px)/1.45 NanumSquareRound,SUIT,sans-serif; font-synthesis:none; letter-spacing:-.025em; word-break:keep-all;
   text-shadow:none;
 }
 .opening #intro-start::before,.opening #intro-start::after {
@@ -71,7 +71,7 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 body.is-frame-step { background-image:linear-gradient(#111d43ad,#162b54bb),url('winter-night.webp'); background-position:center,center bottom; background-size:cover; }
 body.is-frame-step main { display:grid; align-content:center; width:100%; max-width:none; margin:0; min-height:calc(100svh - var(--masthead-height)); padding:clamp(14px,3vh,32px) max(4vw,env(safe-area-inset-left));}
 #frame-picker { display:grid; width:min(920px,100%); margin:auto; gap:clamp(12px,2.2vh,23px); text-align:center; color:white; }
-.picker-heading { position:relative; }.picker-heading h1 { color:white; font:700 clamp(26px,3.3vw,46px)/1.22 NanumSquareRound,SUIT,sans-serif; font-synthesis:none; letter-spacing:-.045em; word-break:keep-all; margin:6px 0 0; }
+.picker-heading { position:relative; }.picker-heading h1 { color:white; font:700 clamp(26px,3.3vw,46px)/1.22 SUIT,sans-serif; letter-spacing:-.045em; word-break:keep-all; margin:6px 0 0; }
 .overline { margin:0; color:#f6dcab; }.back-link { position:absolute; left:0; top:0; min-height:44px; padding:8px 12px; background:transparent; color:white; border:0; }.back-link:hover { background:#ffffff20; }
 #frame-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(7px,1.6vw,20px); }
 .winter-frame { position:relative; min-width:0; display:grid; align-content:center; justify-items:center; gap:4px; border:1px solid #dde9ff62; border-radius:6px; background:#0f1e3eaf; color:white; padding:clamp(9px,1.5vh,16px) 4px; font-family:SUIT,sans-serif; cursor:pointer; }

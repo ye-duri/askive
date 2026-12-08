@@ -18,12 +18,12 @@ try{
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
  if(proof)await mkdir(proof,{recursive:true});
  const snap=async name=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));if(proof)await page.screenshot({path:path.join(proof,name+'.jpg'),type:'jpeg',quality:88});};
- const assertRoundFont=async(selector,weight)=>{
-  const loaded=await page.locator(selector).evaluate(async(el,w)=>{
-   const faces=await document.fonts.load(w+' 30px NanumSquareRound',el.textContent),css=getComputedStyle(el);
-   return css.fontFamily.split(',')[0]==='NanumSquareRound' && css.fontWeight===w && faces.some(f=>f.status==='loaded'&&f.weight===w);
-  },weight);
-  assert(loaded,selector+' must render in NanumSquareRound '+weight);
+ const assertFont=async(selector,family,weight)=>{
+  const loaded=await page.locator(selector).evaluate(async(el,[f,w])=>{
+   const faces=await document.fonts.load(w+' 30px '+f,el.textContent),css=getComputedStyle(el);
+   return css.fontFamily.split(',')[0]===f && css.fontWeight===w && faces.some(face=>face.family===f&&face.status==='loaded');
+  },[family,weight]);
+  assert(loaded,selector+' must render in '+family+' '+weight);
  };
  const assertHome=async()=>{
   await page.locator('body.is-intro #intro-start').waitFor();
@@ -34,7 +34,7 @@ try{
  for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   if(j===0){assert.equal(await page.locator('#intro-start').innerText(),'촬영을 시작하시려면 화면을 터치해주세요');
-   await assertRoundFont('#intro-start','400');
+   await assertFont('#intro-start','NanumSquareRound','300');
    assert(await page.locator('#intro-start').evaluate(el=>{const css=getComputedStyle(el);return css.borderTopStyle==='solid'&&parseFloat(css.borderTopWidth)>=1;}));
    assert(await page.locator('#intro-title').evaluate(el=>el.getBoundingClientRect().width>500));await snap('01-intro');
    for(const [name,width,height] of [['mobile',390,844],['wide',1366,768],['portrait',768,1024],['compact',320,568],['phone-landscape',844,390]]){
@@ -48,7 +48,7 @@ try{
   assert(await page.locator('.winter-frame img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>Math.abs(i.naturalWidth/i.naturalHeight-600/1776)<.002);}));
   if(j===0){
    await page.evaluate(()=>document.fonts.ready);
-   await assertRoundFont('#picker-title','700');
+   await assertFont('#picker-title','SUIT','700');
    assert.deepEqual(await page.locator('.winter-frame').evaluateAll(cards=>cards.map(c=>c.querySelector('strong').textContent)),['버터','블루','레드']);
    assert.equal(await page.locator('.winter-frame small').count(),0);
    assert(await page.getByRole('img',{name:'Yonsei Studio'}).evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
