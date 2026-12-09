@@ -47,3 +47,26 @@ select{font:inherit;padding:10px;border:1px solid #d7cadd;border-radius:10px;col
  .paper-guide { padding:12px 16px; background:#f5f6fa; border-left:3px solid #a5243a; color:#253958; font-size:14px; }
  .paper-guide strong { margin-right:8px; }.pair-note { padding:6px 9px; color:#223654; background:#fff9eb; border-radius:4px; font-size:13px; font-weight:700; }
 }
+
+/* Keep the snowy sky on the screen and underneath all operator controls. */
+.print-weather { display:none; }
+@media screen {
+  body,body.login-mode { background:#142445; }
+  .print-weather { display:block; position:fixed; inset:0; z-index:0; isolation:isolate;
+    overflow:hidden; pointer-events:none;
+    background:linear-gradient(180deg,#10244866,#142c51a3),url('../christmas/winter-night.webp') center bottom/cover no-repeat; }
+  body > main { position:relative; z-index:1; }
+  header h1,#queue-count,#jobs>p,#status,footer,.login-mode #status { color:#fff; }
+  header .brand,.login-mode header .brand { color:#ffe5b7; }
+  #updated { color:#e2edff; }
+  #status:not(:empty),footer,#jobs>p { width:fit-content; max-width:100%; border-radius:6px; background:#132b50eb; padding:6px 11px; }
+  header, .toolbar > div:first-child { text-shadow:0 1px 4px #102448; }
+  .printer-panel { background:#f1f5fc; color:#203458; border:1px solid #d3e1ef; }
+  .printer-panel a,#helper-status { color:#344f76; }
+  .paper-guide { background:#fffaf1; }
+  @media(max-width:480px) {
+    .printer-panel .settings label { max-width:100%; }
+    .printer-panel select { min-width:0; }
+  }
+}
+@media print { .print-weather { display:none!important; } }

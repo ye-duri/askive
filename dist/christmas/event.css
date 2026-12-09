@@ -37,44 +37,6 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 .night-ornaments i { position:absolute; width:clamp(10px,1.4vw,25px); aspect-ratio:94/98; background:url('star.png') center/contain no-repeat; opacity:.78; }
 .night-ornaments i:nth-child(1) { top:26%; left:16%; }.night-ornaments i:nth-child(2) { top:54%; left:24%; width:9px; }
 .night-ornaments i:nth-child(3) { right:17%; top:34%; width:15px; }.night-ornaments i:nth-child(4) { right:26%; top:61%; width:9px; }
-/* Two seamless snow fields move behind the lettering, without a timer or camera access. */
-.opening-snow { display:none; }
-@media screen and (prefers-reduced-motion:no-preference) {
-  body.is-intro .opening-snow {
-    display:block; position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1;
-    -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 88%);
-    mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 88%);
-  }
-  .opening-snow::before,.opening-snow::after {
-    content:""; position:absolute; inset:calc(0px - var(--fall)) -22px 0;
-    background-size:var(--tile-width) var(--fall); background-repeat:repeat;
-    animation:opening-snowfall var(--duration) linear infinite;
-  }
-  .opening-snow::before {
-    --tile-width:326px; --fall:292px; --drift:8px; --duration:9s; animation-delay:-3.5s;
-    background-image:
-      radial-gradient(circle at 12% 15%,#e7f3ffc4 0 .8px,transparent 2px),
-      radial-gradient(circle at 55% 35%,#f4faff99 0 1px,transparent 2.3px),
-      radial-gradient(circle at 88% 26%,#edf7ffe0 0 .9px,transparent 1.8px),
-      radial-gradient(circle at 32% 62%,#e3f2ff88 0 1px,transparent 2.8px),
-      radial-gradient(circle at 70% 77%,#fff9 0 .7px,transparent 1.7px),
-      radial-gradient(circle at 8% 91%,#fff9 0 1px,transparent 2.1px);
-  }
-  .opening-snow::after {
-    --tile-width:401px; --fall:354px; --drift:-13px; --duration:4.5s; animation-delay:-1.5s;
-    background-image:
-      radial-gradient(circle at 11% 23%,#ffffffed 0 1.35px,#f3faff8c 2px,transparent 3.4px),
-      radial-gradient(circle at 52% 12%,#fff9 0 1px,transparent 2px),
-      radial-gradient(circle at 82% 42%,#f5fbffea 0 1px,transparent 2.7px),
-      radial-gradient(circle at 32% 66%,#f4f9ffcc 0 1.4px,transparent 3.1px),
-      radial-gradient(circle at 68% 89%,#fff9 0 1.1px,transparent 3.9px);
-  }
-  @keyframes opening-snowfall {
-    from { transform:translate3d(0,0,0); }
-    50% { transform:translate3d(var(--drift),calc(var(--fall) / 2),0); }
-    to { transform:translate3d(0,var(--fall),0); }
-  }
-}
 /* Let the poster's actual sky and printed grain show through the touch prompt. */
 .opening-prompt { justify-self:center; max-width:100%; text-align:center; }
 .opening #intro-start,.opening #intro-start:hover {
@@ -124,13 +86,61 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
 #stage-label::before,.selection-heading h2::before { content:'✦'; color:var(--seal); margin-right:.4em; font-size:.77em; }
 .shutter,.is-result #print-open { background:#a5243a; border-color:#892338; color:white; }.shutter:enabled:hover,.is-result #print-open:hover { background:#861d30; }
 .waiting-star { width:32px; height:auto; filter:brightness(0) saturate(100%) invert(20%) sepia(48%) saturate(695%) hue-rotate(180deg); }
-.receipt-joy { display:none; }
-#print-receipt.is-complete[open] { display:grid; place-items:center; grid-template-rows:1fr; background:linear-gradient(#10234b55,#12254580),var(--winter); border:1px solid #abc4e1; }
-#print-receipt.is-complete::before,#print-receipt.is-complete .receipt-scene { display:none; content:none; }
-#print-receipt.is-complete .receipt-notice { background:transparent; border:0; box-shadow:none; width:min(760px,94%); padding:12px; gap:clamp(13px,2.5vh,25px); }
-#print-receipt.is-complete .receipt-joy { display:block; width:min(220px,53%); height:auto; }
-#print-receipt.is-complete h2 { margin:0; padding:.45em 1.15em; background:var(--paper); border:0; border-radius:2px; color:#892338; box-shadow:none; }
-#print-receipt.is-complete #print-receipt-message,#print-receipt.is-complete .print-receipt-thanks { color:white; text-shadow:0 1px 5px #10234b; }
+/* A winter card with two miniature prints from this session. */
+.receipt-edition,.receipt-keepsake { display:none; }
+#print-receipt.is-complete[open] {
+  position:fixed; isolation:isolate; display:grid; place-items:stretch; grid-template-rows:1fr; gap:0;
+  width:min(900px,94vw); min-height:0; height:min(565px,86svh); max-height:92svh; margin:auto;
+  padding:clamp(22px,4.6vmin,48px); border:1px solid #94b2cd; border-radius:10px;
+  color:#fff; background:linear-gradient(180deg,#101e4359 0%,#122a53a8 75%,#19365c8c),var(--winter);
+}
+#print-receipt.is-complete::backdrop { background:#0e1b37b3; backdrop-filter:blur(4px); }
+#print-receipt.is-complete[open]::before {
+  content:''; display:block; position:absolute; inset:9px; width:auto; max-height:none;
+  aspect-ratio:auto; align-self:stretch; border:1px solid #ded9c54d; border-radius:4px;
+  background:none; mask-image:none; pointer-events:none;
+}
+#print-receipt.is-complete .receipt-scene { display:none; }
+#print-receipt.is-complete .receipt-notice {
+  display:grid; grid-template: auto 1.55fr auto auto 1fr / minmax(0,1fr);
+  align-items:center; justify-self:stretch; justify-items:center; gap:0;
+  width:auto; max-width:none; padding:0; border:0; background:none; box-shadow:none; text-align:center;
+}
+#print-receipt.is-complete .receipt-edition {
+  align-self:start; justify-self:stretch; display:flex; align-items:center; justify-content:space-between;
+  gap:16px; color:#f7e4ba; font:600 clamp(9px,1.1vw,12px)/1.4 SUIT,sans-serif; letter-spacing:.16em;
+}
+.receipt-edition img { display:block; width:clamp(114px,17vw,176px); height:auto; }
+#print-receipt.is-complete .receipt-keepsake { display:block; align-self:end; position:relative;
+  width:clamp(90px,18vmin,145px); height:clamp(79px,16vmin,124px); margin:8px 0 clamp(13px,2.8vh,28px); }
+.receipt-strip { position:absolute; height:90%; width:auto; inset:2% auto auto 32%; aspect-ratio:600/1776;
+  border:1.5px solid #fff2d9; background:#f8efd9; box-shadow:1px 4px 8px #07132d70; transform:rotate(-13deg); }
+.receipt-strip + .receipt-strip { left:49%; top:6%; transform:rotate(10deg); }
+.receipt-bow { position:absolute; width:36%; height:auto; bottom:-3%; left:57%; transform:rotate(-10deg); }
+.receipt-keepsake::before,.receipt-keepsake::after { content:''; position:absolute; width:13%; aspect-ratio:1;
+  left:3%; top:46%; background:url('star.png') center/contain no-repeat; }
+.receipt-keepsake::after { width:9%; left:auto; right:5%; top:12%; }
+#print-receipt.is-complete h2 {
+  margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:#fffdf7;
+  font:650 clamp(25px,4.3vw,52px)/1.22 SUIT,sans-serif; letter-spacing:-.046em;
+  word-break:keep-all; text-wrap:balance; text-shadow:none;
+}
+#print-receipt.is-complete #print-receipt-message {
+  margin:clamp(8px,1.8vh,16px) 0 0; padding:0; background:none; border:0; color:#f1f5ff;
+  font:450 clamp(16px,2.1vw,23px)/1.5 SUIT,sans-serif; letter-spacing:-.025em; text-shadow:none;
+}
+#print-receipt.is-complete .print-receipt-thanks {
+  display:flex; align-items:center; justify-content:center; gap:12px; align-self:end;
+  margin:14px 0 0; color:#ffedc8; font:500 clamp(12px,1.5vw,16px)/1.5 SUIT,sans-serif; letter-spacing:-.015em;
+}
+#print-receipt.is-complete .print-receipt-thanks::before,#print-receipt.is-complete .print-receipt-thanks::after {
+  content:''; width:clamp(12px,3vw,34px); height:1px; background:currentColor; opacity:.65;
+}
+@media (max-height:420px) {
+  #print-receipt.is-complete[open] { height:94svh; padding:16px 26px; }
+  #print-receipt.is-complete .receipt-keepsake { width:75px; height:60px; margin:2px 0 6px; }
+  #print-receipt.is-complete .print-receipt-thanks { margin-top:8px; }
+}
 @media(max-width:650px) {
   :root { --masthead-height:50px; }.topbar .masthead-event { display:none; }.postal-brand { font-size:18px; }.studio-star { width:18px; }
   .opening { padding-inline:16px; gap:16px; }.dateline { width:90%; }.opening-joy { width:min(73vw,345px); }.opening #intro-title { width:min(100%,57svh,450px); }.opening-signature img { width:75px; }

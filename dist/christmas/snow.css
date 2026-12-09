@@ -1,0 +1,38 @@
+/* Two seamless snow fields move behind the lettering, without a timer or camera access. */
+.opening-snow { display:none; pointer-events:none; }
+@media screen and (prefers-reduced-motion:no-preference) {
+  body.is-intro .opening-snow, .print-weather .opening-snow {
+    display:block; position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1;
+    -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 88%);
+    mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 88%);
+  }
+  .opening-snow::before,.opening-snow::after {
+    content:""; position:absolute; inset:calc(0px - var(--fall)) -22px 0;
+    background-size:var(--tile-width) var(--fall); background-repeat:repeat;
+    animation:opening-snowfall var(--duration) linear infinite;
+  }
+  .opening-snow::before {
+    --tile-width:326px; --fall:292px; --drift:8px; --duration:9s; animation-delay:-3.5s;
+    background-image:
+      radial-gradient(circle at 12% 15%,#e7f3ffc4 0 .8px,transparent 2px),
+      radial-gradient(circle at 55% 35%,#f4faff99 0 1px,transparent 2.3px),
+      radial-gradient(circle at 88% 26%,#edf7ffe0 0 .9px,transparent 1.8px),
+      radial-gradient(circle at 32% 62%,#e3f2ff88 0 1px,transparent 2.8px),
+      radial-gradient(circle at 70% 77%,#fff9 0 .7px,transparent 1.7px),
+      radial-gradient(circle at 8% 91%,#fff9 0 1px,transparent 2.1px);
+  }
+  .opening-snow::after {
+    --tile-width:401px; --fall:354px; --drift:-13px; --duration:4.5s; animation-delay:-1.5s;
+    background-image:
+      radial-gradient(circle at 11% 23%,#ffffffed 0 1.35px,#f3faff8c 2px,transparent 3.4px),
+      radial-gradient(circle at 52% 12%,#fff9 0 1px,transparent 2px),
+      radial-gradient(circle at 82% 42%,#f5fbffea 0 1px,transparent 2.7px),
+      radial-gradient(circle at 32% 66%,#f4f9ffcc 0 1.4px,transparent 3.1px),
+      radial-gradient(circle at 68% 89%,#fff9 0 1.1px,transparent 3.9px);
+  }
+  @keyframes opening-snowfall {
+    from { transform:translate3d(0,0,0); }
+    50% { transform:translate3d(var(--drift),calc(var(--fall) / 2),0); }
+    to { transform:translate3d(0,var(--fall),0); }
+  }
+}

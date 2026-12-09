@@ -61,6 +61,7 @@ try{
   assert(await page.locator('#frame-picker').isHidden());assert(await page.locator('#result').isHidden());
   assert.equal(await page.locator('#frame-options [aria-pressed="true"]').count(),0);
   assert.equal(await page.evaluate(()=>window.scrollY),0);
+  assert.equal(await page.locator('.receipt-strip[src]').count(),0,'No previous guest photos remain in the receipt');
  };
  for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
   if(j===3){await setup();await page.locator('#device-music-file').setInputFiles({name:'local-test.wav',mimeType:'audio/wav',buffer:wav});await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('local-test.wav'));}
@@ -180,7 +181,9 @@ try{
   const meta=await (await page.request.get(base+'/api/gallery/albums/'+id)).json();assert.deepEqual(meta.photoIndexes,[8,0,1,2,3,4,5]);
   assert.equal(await page.locator('.studio-top').evaluate(el=>getComputedStyle(el).backgroundImage),'none');if(j===0)await snap('05-result');await page.locator('#print-open').click();
   await page.waitForFunction(()=>window.music.paused&&window.music.muted,undefined,{timeout:3000});
-  await page.locator('#print-receipt.is-complete').waitFor();if(j===0)await snap('06-receipt');
+  await page.locator('#print-receipt.is-complete').waitFor();
+  assert(await page.locator('.receipt-strip').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.length===2&&imgs.every(i=>i.naturalWidth===600&&i.src===document.querySelector('#result').src); }));
+  if(j===0)await snap('06-receipt');
   if(process.env.TEST_PRINT_PASSWORD){
    const admin=await page.context().newPage();
    try{
