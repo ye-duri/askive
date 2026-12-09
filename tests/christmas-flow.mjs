@@ -182,8 +182,8 @@ try{
   await page.waitForFunction(()=>window.music.paused&&window.music.muted,undefined,{timeout:3000});
   await page.locator('#print-receipt.is-complete').waitFor();
   const brand=page.locator('#print-receipt .receipt-logos img');
-  assert.deepEqual(await brand.evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.map(i=>new URL(i.currentSrc).pathname);}),['/christmas/lettering-en.png','/christmas/lettering-ko.png','/christmas/ribbon.png']);
-  assert.equal(await page.locator('#print-receipt img').count(),3,'The receipt shows the original poster lettering and ribbon');
+  assert.deepEqual(await brand.evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.map(i=>new URL(i.currentSrc).pathname);}),['/christmas/star.png','/christmas/lettering-en.png','/christmas/lettering-ko.png','/christmas/ribbon.png']);
+  assert.equal(await page.locator('#print-receipt img').count(),4,'The receipt shows the poster star, lettering and ribbon');
   if(j===0)await snap('06-receipt');
   if(process.env.TEST_PRINT_PASSWORD){
    const admin=await page.context().newPage();

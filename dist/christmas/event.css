@@ -104,33 +104,36 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
 }
 #print-receipt.is-complete .receipt-scene { display:none; }
 #print-receipt.is-complete .receipt-notice {
-  display:grid; grid-template: auto 1.55fr auto auto 1fr / minmax(0,1fr);
+  display:grid; grid-template:
+    "edition" auto "." minmax(4px,1fr) "logos" auto "title" auto
+    "message" auto "." minmax(4px,1fr) "thanks" auto / minmax(0,1fr);
   align-items:center; justify-self:stretch; justify-items:center; gap:0;
   width:auto; max-width:none; padding:0; border:0; background:none; box-shadow:none; text-align:center;
 }
 #print-receipt.is-complete .receipt-edition {
-  align-self:start; justify-self:stretch; display:flex; align-items:center; justify-content:space-between;
+  grid-area:edition; align-self:start; justify-self:stretch; display:flex; align-items:center; justify-content:space-between;
   gap:16px; color:#f7e4ba; font:600 clamp(9px,1.1vw,12px)/1.4 SUIT,sans-serif; letter-spacing:.16em;
 }
 #print-receipt.is-complete .receipt-logos {
-  display:grid; justify-items:center; align-content:end; align-self:end; gap:clamp(5px,1vh,9px);
-  margin:10px 0 clamp(20px,3.5vh,32px);
+  grid-area:logos; display:grid; justify-items:center; gap:clamp(4px,.65vh,6px);
+  margin:0 0 clamp(6px,1vh,9px);
 }
 .receipt-logos img { display:block; height:auto; max-width:100%; }
-.receipt-joy { width:clamp(128px,20vmin,170px); }
-.receipt-event { width:clamp(137px,24vmin,202px); }
+.receipt-star { width:clamp(24px,4.4vmin,36px); }
+.receipt-joy { width:clamp(160px,27vmin,224px); }
+.receipt-event { width:clamp(172px,32vmin,266px); }
 #print-receipt.is-complete h2 {
-  margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:#fffdf7;
+  grid-area:title; margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:#fffdf7;
   font:500 clamp(17px,2.25vw,25px)/1.4 SUIT,sans-serif; letter-spacing:-.025em;
   word-break:keep-all; text-wrap:balance; text-shadow:none;
 }
 #print-receipt.is-complete #print-receipt-message {
-  margin:clamp(8px,1.8vh,16px) 0 0; padding:0; background:none; border:0; color:#fffdf7;
+  grid-area:message; margin:clamp(8px,1.8vh,16px) 0 0; padding:0; background:none; border:0; color:#fffdf7;
   font:730 clamp(27px,4.55vw,56px)/1.24 SUIT,sans-serif; letter-spacing:-.04em;
   word-break:keep-all; text-wrap:balance; text-shadow:0 1px 3px #0c255340;
 }
 #print-receipt.is-complete .print-receipt-thanks {
-  display:flex; align-items:center; justify-content:center; gap:12px; align-self:end;
+  grid-area:thanks; display:flex; align-items:center; justify-content:center; gap:12px; align-self:end;
   margin:14px 0 0; color:#ffedc8; font:500 clamp(12px,1.5vw,16px)/1.5 SUIT,sans-serif; letter-spacing:-.015em;
 }
 #print-receipt.is-complete .print-receipt-thanks::before,#print-receipt.is-complete .print-receipt-thanks::after {
@@ -141,7 +144,6 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
 }
 @media (max-height:420px) {
   #print-receipt.is-complete[open] { height:94svh; padding:16px 26px; }
-  #print-receipt.is-complete .receipt-logos { margin:6px 0 12px; }
   #print-receipt.is-complete .print-receipt-thanks { margin-top:8px; }
 }
 @media(max-width:650px) {

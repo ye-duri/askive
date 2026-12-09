@@ -44,7 +44,7 @@ try {
  // Exercise the responsive receipt artwork without submitting a print job.
  await page.goto(base+'/');await page.evaluate(async()=>{const d=document.querySelector('#print-receipt');d.classList.add('is-complete');d.querySelector('h2').textContent='사진 전송이 완료되었습니다.';d.querySelector('#print-receipt-message').textContent='담당자를 통해 확인해 주세요.';await Promise.all([...d.querySelectorAll('.receipt-logos img')].map(i=>i.decode()));d.showModal();await document.fonts.ready;});
  const card=page.locator('#print-receipt');
- for(const [name,width,height] of [['receipt-ipad',1024,768],['receipt-phone',390,844],['receipt-compact',320,568],['receipt-landscape',667,375]]){
+ for(const [name,width,height] of [['receipt-ipad',1024,768],['receipt-ipad-portrait',768,1024],['receipt-laptop',1024,600],['receipt-phone',390,844],['receipt-compact',320,568],['receipt-landscape',667,375]]){
   await page.setViewportSize({width,height});assert(await card.evaluate(d=>{
    const rect=d.getBoundingClientRect(),h=d.querySelector('h2'),m=d.querySelector('#print-receipt-message'),t=d.querySelector('.print-receipt-thanks');
    return d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1&&rect.top>=0&&rect.bottom<=innerHeight&&t.getBoundingClientRect().bottom<rect.bottom&&parseFloat(getComputedStyle(m).fontSize)>=1.5*parseFloat(getComputedStyle(h).fontSize)&&Number(getComputedStyle(m).fontWeight)>Number(getComputedStyle(h).fontWeight);
@@ -59,7 +59,17 @@ try {
    return copy.querySelector('.poster-ribbon').currentSrc===ref.querySelector('.poster-ribbon').currentSrc&&
     a.every((v,i)=>Math.abs(v-b[i])<.002)&&copy.querySelector('.poster-ribbon').getBoundingClientRect().bottom<document.querySelector('#print-receipt-title').getBoundingClientRect().top;
   }),name+' aligns the original bow and keeps the message clear');
-  assert.equal(await card.locator('img').count(),3);await snap(name,card);
+  assert(await card.evaluate(d=>{
+   const box=selector=>d.querySelector(selector).getBoundingClientRect();
+   const star=box('.receipt-star'),en=box('.receipt-joy'),ko=box('.receipt-event');
+   const logoBottom=ko.height?box('.poster-ribbon').bottom:en.bottom;
+   const gap=box('h2').top-logoBottom, vmin=Math.min(innerWidth,innerHeight)/100;
+   return d.querySelector('.receipt-star').currentSrc===document.querySelector('.dateline img').currentSrc&&
+    star.width>=24&&star.bottom<=en.top&&Math.abs(star.left+star.width/2-en.left-en.width/2)<1&&
+    gap>=2&&gap<=10&&en.width>=1.2*Math.min(170,Math.max(128,20*vmin))&&
+    (!ko.height||ko.width>=1.2*Math.min(202,Math.max(137,24*vmin)));
+  }),name+' keeps the poster star centered, enlarges the logos, and closes the gap above the title');
+  assert.equal(await card.locator('img').count(),4);await snap(name,card);
  }
- assert.deepEqual(errors,[]);console.log('PASS login and dashboard snowfall, controls, reduced motion, clean print media, four responsive receipt sizes.');
+ assert.deepEqual(errors,[]);console.log('PASS login and dashboard snowfall, controls, reduced motion, clean print media, responsive receipt sizes.');
 }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));}
