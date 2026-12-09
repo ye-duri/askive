@@ -86,8 +86,8 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
 #stage-label::before,.selection-heading h2::before { content:'✦'; color:var(--seal); margin-right:.4em; font-size:.77em; }
 .shutter,.is-result #print-open { background:#a5243a; border-color:#892338; color:white; }.shutter:enabled:hover,.is-result #print-open:hover { background:#861d30; }
 .waiting-star { width:32px; height:auto; filter:brightness(0) saturate(100%) invert(20%) sepia(48%) saturate(695%) hue-rotate(180deg); }
-/* A winter card with two miniature prints from this session. */
-.receipt-edition,.receipt-keepsake { display:none; }
+/* Use the same original lettering as the opening poster. */
+.receipt-edition,.receipt-logos { display:none; }
 #print-receipt.is-complete[open] {
   position:fixed; isolation:isolate; display:grid; place-items:stretch; grid-template-rows:1fr; gap:0;
   width:min(900px,94vw); min-height:0; height:min(565px,86svh); max-height:92svh; margin:auto;
@@ -110,24 +110,22 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
   align-self:start; justify-self:stretch; display:flex; align-items:center; justify-content:space-between;
   gap:16px; color:#f7e4ba; font:600 clamp(9px,1.1vw,12px)/1.4 SUIT,sans-serif; letter-spacing:.16em;
 }
-.receipt-edition img { display:block; width:clamp(114px,17vw,176px); height:auto; }
-#print-receipt.is-complete .receipt-keepsake { display:block; align-self:end; position:relative;
-  width:clamp(90px,18vmin,145px); height:clamp(79px,16vmin,124px); margin:8px 0 clamp(13px,2.8vh,28px); }
-.receipt-strip { position:absolute; height:90%; width:auto; inset:2% auto auto 32%; aspect-ratio:600/1776;
-  border:1.5px solid #fff2d9; background:#f8efd9; box-shadow:1px 4px 8px #07132d70; transform:rotate(-13deg); }
-.receipt-strip + .receipt-strip { left:49%; top:6%; transform:rotate(10deg); }
-.receipt-bow { position:absolute; width:36%; height:auto; bottom:-3%; left:57%; transform:rotate(-10deg); }
-.receipt-keepsake::before,.receipt-keepsake::after { content:''; position:absolute; width:13%; aspect-ratio:1;
-  left:3%; top:46%; background:url('star.png') center/contain no-repeat; }
-.receipt-keepsake::after { width:9%; left:auto; right:5%; top:12%; }
+#print-receipt.is-complete .receipt-logos {
+  display:grid; justify-items:center; align-content:end; align-self:end; gap:clamp(5px,1vh,9px);
+  margin:10px 0 clamp(20px,3.5vh,32px);
+}
+.receipt-logos img { display:block; height:auto; max-width:100%; }
+.receipt-joy { width:clamp(128px,20vmin,170px); }
+.receipt-event { width:clamp(137px,24vmin,202px); }
 #print-receipt.is-complete h2 {
   margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:#fffdf7;
-  font:650 clamp(25px,4.3vw,52px)/1.22 SUIT,sans-serif; letter-spacing:-.046em;
+  font:500 clamp(17px,2.25vw,25px)/1.4 SUIT,sans-serif; letter-spacing:-.025em;
   word-break:keep-all; text-wrap:balance; text-shadow:none;
 }
 #print-receipt.is-complete #print-receipt-message {
-  margin:clamp(8px,1.8vh,16px) 0 0; padding:0; background:none; border:0; color:#f1f5ff;
-  font:450 clamp(16px,2.1vw,23px)/1.5 SUIT,sans-serif; letter-spacing:-.025em; text-shadow:none;
+  margin:clamp(8px,1.8vh,16px) 0 0; padding:0; background:none; border:0; color:#fffdf7;
+  font:730 clamp(27px,4.55vw,56px)/1.24 SUIT,sans-serif; letter-spacing:-.04em;
+  word-break:keep-all; text-wrap:balance; text-shadow:0 1px 3px #0c255340;
 }
 #print-receipt.is-complete .print-receipt-thanks {
   display:flex; align-items:center; justify-content:center; gap:12px; align-self:end;
@@ -136,9 +134,12 @@ body.is-permission,body.is-shooting,body.is-selecting,body.is-result { backgroun
 #print-receipt.is-complete .print-receipt-thanks::before,#print-receipt.is-complete .print-receipt-thanks::after {
   content:''; width:clamp(12px,3vw,34px); height:1px; background:currentColor; opacity:.65;
 }
+@media (max-height:530px) {
+  .receipt-logos .receipt-event { display:none; }
+}
 @media (max-height:420px) {
   #print-receipt.is-complete[open] { height:94svh; padding:16px 26px; }
-  #print-receipt.is-complete .receipt-keepsake { width:75px; height:60px; margin:2px 0 6px; }
+  #print-receipt.is-complete .receipt-logos { margin:6px 0 12px; }
   #print-receipt.is-complete .print-receipt-thanks { margin-top:8px; }
 }
 @media(max-width:650px) {

@@ -41,15 +41,16 @@ try {
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal((await animations()).length,0);assert(await snow.isHidden());
  await page.emulateMedia({media:'print',reducedMotion:'no-preference'});assert(await page.locator('.print-weather').isHidden());assert(await page.locator('#dashboard').isHidden());assert.equal(await page.locator('#print-sheet').evaluate(e=>getComputedStyle(e).display),'block');
  await page.emulateMedia({media:'screen'});await page.setViewportSize({width:390,height:844});await page.locator('#refresh').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- // Exercise the receipt presentation using the published red sample, without submitting a print job.
- await page.goto(base+'/');await page.evaluate(async()=>{const d=document.querySelector('#print-receipt');d.classList.add('is-complete');d.querySelector('h2').textContent='사진 전송이 완료되었습니다.';d.querySelector('#print-receipt-message').textContent='담당자를 통해 확인해 주세요.';const strips=[...d.querySelectorAll('.receipt-strip')];for(const s of strips)s.src='christmas/red-sample.webp';await Promise.all(strips.map(i=>i.decode()));d.showModal();await document.fonts.ready;});
+ // Exercise the responsive receipt artwork without submitting a print job.
+ await page.goto(base+'/');await page.evaluate(async()=>{const d=document.querySelector('#print-receipt');d.classList.add('is-complete');d.querySelector('h2').textContent='사진 전송이 완료되었습니다.';d.querySelector('#print-receipt-message').textContent='담당자를 통해 확인해 주세요.';await Promise.all([...d.querySelectorAll('.receipt-logos img')].map(i=>i.decode()));d.showModal();await document.fonts.ready;});
  const card=page.locator('#print-receipt');
  for(const [name,width,height] of [['receipt-ipad',1024,768],['receipt-phone',390,844],['receipt-compact',320,568],['receipt-landscape',667,375]]){
   await page.setViewportSize({width,height});assert(await card.evaluate(d=>{
    const rect=d.getBoundingClientRect(),h=d.querySelector('h2'),m=d.querySelector('#print-receipt-message'),t=d.querySelector('.print-receipt-thanks');
-   return d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1&&rect.top>=0&&rect.bottom<=innerHeight&&t.getBoundingClientRect().bottom<rect.bottom&&parseFloat(getComputedStyle(h).fontSize)>parseFloat(getComputedStyle(m).fontSize);
-  }),name+' fits the viewport and prioritizes the title');
-  await snap(name,card);
+   return d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1&&rect.top>=0&&rect.bottom<=innerHeight&&t.getBoundingClientRect().bottom<rect.bottom&&parseFloat(getComputedStyle(m).fontSize)>=1.5*parseFloat(getComputedStyle(h).fontSize)&&Number(getComputedStyle(m).fontWeight)>Number(getComputedStyle(h).fontWeight);
+  }),name+' fits the viewport and prioritizes the staff instruction');
+  assert(await card.locator('.receipt-joy').isVisible());assert.equal(await card.locator('.receipt-event').isVisible(),height>530);
+  assert.equal(await card.locator('img').count(),2);await snap(name,card);
  }
  assert.deepEqual(errors,[]);console.log('PASS login and dashboard snowfall, controls, reduced motion, clean print media, four responsive receipt sizes.');
 }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));}

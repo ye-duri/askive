@@ -464,7 +464,6 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   $('selection-canvas').width=1;$('selection-canvas').height=1;
   for(const id of ['result','selection-frame-overlay'])$(id).removeAttribute('src');
   for(const id of ['photo-grid','preview-slot-controls','shot-thumbs','map-slots'])$(id).replaceChildren();
-  for(const strip of document.querySelectorAll('.receipt-strip'))strip.removeAttribute('src');
   if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;
   $('photo-filter').value='original';$('selection-status').textContent='';
   $('result-admin-tools').open=false;$('result').hidden=true;$('result-actions').hidden=true;
@@ -498,7 +497,6 @@ let printCompletion=null;
 function showPrintCompletion(revision){
  if(revision!==sessionRun)return Promise.resolve();
  if(printCompletion?.revision===revision)return printCompletion.promise;
- for(const strip of document.querySelectorAll('.receipt-strip'))if(resultURL)strip.src=resultURL;
  $('print-receipt').classList.add('is-complete');
  $('print-receipt-title').textContent='사진 전송이 완료되었습니다.';
  $('print-receipt-message').textContent='담당자를 통해 확인해 주세요.';
