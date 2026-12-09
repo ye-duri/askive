@@ -356,13 +356,15 @@ $('finish-selection').onclick=async()=>{
     if(revision!==sessionRun)return;
     const galleryImage=await withTimeout(toBlob(canvas,'image/jpeg',.94),15000,'사진함에 저장할 완성본을 준비하지 못했어요.');
     if(revision!==sessionRun)return;
-    drawAlbumQR(canvas,album.id);
+    const qrCode=makeAlbumQR(album.id);
+    canvas.getContext('2d').drawImage(qrCode,453,1629);
     // Bake the QR into the private print JPEG so installed helpers print it at this size.
     const printImage=await withTimeout(toBlob(printPair(canvas),'image/jpeg',.96),15000,'인쇄용 사진을 준비하지 못했어요.');
     if(revision!==sessionRun)return;
     await uploadAlbumPhotos(revision,galleryImage,printImage);
     if(revision!==sessionRun)return;
     const nextBlob=await withTimeout(toBlob(canvas),15000,'사진 처리 시간이 초과됐어요. 완성하기를 다시 눌러 주세요.');if(revision!==sessionRun)return;
+    $('album-qr-code').getContext('2d').drawImage(qrCode,0,0);
     const nextURL=URL.createObjectURL(nextBlob);$('result').src=nextURL;
     try{await withTimeout($('result').decode(),10000,'완성 사진을 열지 못했어요. 다시 시도해 주세요.');}catch(e){URL.revokeObjectURL(nextURL);throw e;}
     if(revision!==sessionRun){URL.revokeObjectURL(nextURL);return;}if(resultURL)URL.revokeObjectURL(resultURL);blob=nextBlob;resultURL=nextURL;selecting=false;
@@ -468,7 +470,8 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   $('photo-filter').value='original';$('selection-status').textContent='';
   $('result-admin-tools').open=false;$('result').hidden=true;$('result-actions').hidden=true;
   $('countdown').hidden=true;$('welcome').hidden=false;
-  for(const id of ['idle-dialog'])if($(id).open)$(id).close();
+  for(const id of ['idle-dialog','album-qr-dialog'])if($(id).open)$(id).close();
+  const qr=$('album-qr-code');qr.getContext('2d').clearRect(0,0,qr.width,qr.height);
   album=null;automatic=false;idleWarning=false;printing=false;externalActionStarted=0;lastActivity=Date.now();
   phase='intro';controls();status(message);
   window.scrollTo(0,0);$('intro-start').focus({preventScroll:true});
@@ -492,6 +495,8 @@ $('idle-end').onclick=()=>resetSession();
 $('idle-dialog').addEventListener('cancel',e=>{e.preventDefault();$('idle-continue').onclick();});
 for(const event of ['pointerdown','keydown','input','scroll'])document.addEventListener(event,touchSession,{capture:true,passive:true});
 window.setInterval?.(()=>checkIdle(),1000);
+$('album-qr-open').onclick=()=>{if(album&&blob)$('album-qr-dialog').showModal();};
+$('album-qr-close').onclick=()=>$('album-qr-dialog').close();
 $('retake').onclick=()=>resetSession();
 let printCompletion=null;
 function showPrintCompletion(revision){
@@ -555,14 +560,16 @@ async function ensureQrAlbum(revision){
  if(revision!==sessionRun){void fetch('/api/gallery/albums/'+current.id,{method:'DELETE'}).catch(()=>{});return;}
  album=current;
 }
-function drawAlbumQR(canvas,id){
+function makeAlbumQR(id){
  const url=compactGalleryUrl(id,location.href);
  const qr=qrcode(0,'M');qr.addData(url);qr.make();
  // The approved design reserves 123 square pixels at (453, 1629) on each strip.
  const count=qr.getModuleCount(),box=123,unit=Math.max(1,Math.floor(box/(count+8)));
- const size=box,left=453,top=1629,c=canvas.getContext('2d'),pad=Math.floor((box-count*unit)/2);
- c.fillStyle='#fff';c.fillRect(left,top,size,size);c.fillStyle='#000';
- for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))c.fillRect(left+pad+col*unit,top+pad+row*unit,unit,unit);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=box;
+ const c=canvas.getContext('2d'),pad=Math.floor((box-count*unit)/2);
+ c.fillStyle='#fff';c.fillRect(0,0,box,box);c.fillStyle='#000';
+ for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))c.fillRect(pad+col*unit,pad+row*unit,unit,unit);
+ return canvas;
 }
 async function encodeOriginals(session){
  const {photos,originalJpegs}=session;

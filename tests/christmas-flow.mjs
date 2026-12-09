@@ -177,6 +177,23 @@ try{
    let same=0,total=0,dark=0;for(let y=1633;y<1747;y+=3)for(let x=457;x<571;x+=3){let v=ctx.getImageData(x,y,1,1).data[0],w=ctx.getImageData(x+600,y,1,1).data[0];if(Math.abs(v-w)<18)same++;if(v<35)dark++;total++;}
    return [g.width,g.height,p.width,p.height,same/total,dark/total];
   },[galleryImg,print]);assert.deepEqual(result.slice(0,4),[600,1776,1200,1776]);assert(result[4]>.99 && result[5]>.18);
+  await page.locator('#album-qr-open').click();
+  const sameCode=await page.locator('#album-qr-code').evaluate(c=>{
+   const result=document.querySelector('#result'),sample=document.createElement('canvas');
+   sample.width=c.width;sample.height=c.height;
+   sample.getContext('2d').drawImage(result,453,1629,c.width,c.height,0,0,c.width,c.height);
+   return c.width===123&&c.toDataURL()===sample.toDataURL();
+  });assert(sameCode);await page.locator('#album-qr-close').click();
+  const guest=await browser.newPage(),token=Buffer.from(id,'hex').toString('base64url');
+  try{
+   for(const route of ['/g','/g/','/gallery.html']){
+    await guest.goto(base+route+'#'+token);
+    await guest.locator('#gallery-photos a').nth(6).waitFor();
+    assert(await guest.locator('#gallery-photos img').evaluateAll(async images=>{
+     await Promise.all(images.map(i=>{i.loading='eager';return i.decode();}));return images.length===7;
+    }));
+   }
+  }finally{await guest.close();}
   const meta=await (await page.request.get(base+'/api/gallery/albums/'+id)).json();assert.deepEqual(meta.photoIndexes,[8,0,1,2,3,4,5]);
   assert.equal(await page.locator('.studio-top').evaluate(el=>getComputedStyle(el).backgroundImage),'none');if(j===0)await snap('05-result');await page.locator('#print-open').click();
   await page.waitForFunction(()=>window.music.paused&&window.music.muted,undefined,{timeout:3000});
@@ -194,16 +211,22 @@ try{
     const device=await reg.json(),relay=addr+'printer-relay/'+device.id+'/',auth={Origin:base,Authorization:'Bearer '+device.token};
     assert.equal((await req.post(relay+'heartbeat',{headers:auth,data:{printers:[{name:'TEST-'+frame,usb:true}]}})).status(),200);
     await admin.goto(base+'/print/');const card=admin.locator('article[data-id="'+id+'"]');await card.locator('.pair-note').waitFor();
-    assert.equal(await card.locator('input').count(),1);assert.equal(await card.getByLabel('용지 매수').inputValue(),'1');assert.equal(await card.locator('.rotate').count(),0);
+    await admin.locator('#pair-scale').fill('100');await admin.locator('#pair-scale').press('Tab');
+    assert.equal(await card.locator('input').count(),2);assert.equal(await card.getByLabel('배율 %').inputValue(),'100');assert.equal(await card.getByLabel('용지 매수').inputValue(),'1');assert.equal(await card.locator('.rotate').count(),0);
     await admin.locator('#printer').selectOption(device.id+'::TEST-'+frame);
     await card.locator('canvas:visible').waitFor();
     const previewOK=await card.evaluate(el=>{const c=el.querySelector('canvas'),i=el.querySelector('img'),r=document.createElement('canvas');r.width=i.naturalWidth;r.height=i.naturalHeight;r.getContext('2d').drawImage(i,0,0);if(c.width!==1200||c.height!==1776||r.width!==1200)return false;const a=c.getContext('2d').getImageData(0,0,1200,1776).data,b=r.getContext('2d').getImageData(0,0,1200,1776).data;return a.every((v,k)=>v===b[k]);});assert(previewOK);
+    await admin.locator('#pair-scale').fill('94');await admin.locator('#pair-scale').press('Tab');
+    await admin.reload();await card.locator('canvas:visible').waitFor();
+    assert.equal(await card.getByLabel('배율 %').inputValue(),'94');
+    const scale=j===1?85:94;await card.getByLabel('배율 %').fill(String(scale));
+    assert(await card.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,1,1).data.every(v=>v===255)));
     await card.locator('button.print').click();await admin.waitForFunction(()=>document.querySelector('#status').textContent.includes('요청했습니다'));
     const command=(await (await req.get(relay+'commands',{headers:auth})).json()).commands.find(c=>c.album===id);
-    assert(command);assert.deepEqual([command.copies,command.scale,command.rotation,command.qrUrl],[1,100,0,'']);
+    assert(command);assert.deepEqual([command.copies,command.scale,command.rotation,command.qrUrl],[1,scale,0,'']);
     const response=await req.get(relay+'image?album='+id+'&command='+command.id,{headers:auth});assert.equal(response.status(),200);
     const bytes=await response.body();assert.equal(bytes.toString('base64'),print);
-    const pdf=printPDF(bytes,command.scale,command.rotation).toString('latin1');assert(pdf.includes('/Count 1'));assert(pdf.includes('/Width 1200 /Height 1776'));
+    const pdf=printPDF(bytes,command.scale,command.rotation).toString('latin1');assert(pdf.includes('/Count 1'));assert(pdf.includes('/Width 1200 /Height 1776'));assert(pdf.includes('q '+(100*72/25.4/1200*scale/100)+' 0 0 '));
     if(j===0){await admin.goto(base+'/g#'+id);await admin.locator('#gallery-photos figure').first().waitFor();assert.equal(await admin.locator('#gallery-photos figure').count(),7);if(proof)await admin.screenshot({path:path.join(proof,'07-gallery.jpg')});}
     console.log('PASS '+frame+' operator preview, one-sheet relay payload and Mac PDF');
    }finally{await admin.close();}
