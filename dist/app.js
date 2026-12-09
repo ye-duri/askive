@@ -386,7 +386,7 @@ $('start').onclick = openShooting;
 $('permission-start').onclick=()=>startCamera();
 function enterPicker(){
  if(phase!=='intro')return;
- phase='frames';shootingMusic.start(buttonAudio);controls();window.scrollTo(0,0);$('picker-title').focus({preventScroll:true});
+ phase='frames';shootingMusic.start(buttonAudio);controls();window.scrollTo(0,0);$('frame-picker').focus({preventScroll:true});
 }
 // Only an action on the poster can start a session. A finishing click bubbles from a different panel.
 $('intro-panel').addEventListener('click',()=>{if(phase==='intro'&&!initializing&&!document.querySelector('dialog[open]'))enterPicker();});

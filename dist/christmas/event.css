@@ -65,6 +65,9 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 body.is-frame-step { background-image:linear-gradient(#111d43ad,#162b54bb),url('winter-night.webp'); background-position:center,center bottom; background-size:cover; }
 body.is-frame-step main { display:grid; align-content:center; width:100%; max-width:none; margin:0; min-height:calc(100svh - var(--masthead-height)); padding:clamp(14px,3vh,32px) max(4vw,env(safe-area-inset-left));}
 #frame-picker { display:grid; width:min(920px,100%); margin:auto; gap:clamp(12px,2.2vh,23px); text-align:center; color:white; }
+/* Announce the new step on entry. Only interactive controls need a visible focus ring. */
+#frame-picker:focus { outline:none; }
+#picker-title { -webkit-user-select:none; user-select:none; }
 .picker-heading { position:relative; }.picker-heading h1 { color:white; font:700 clamp(26px,3.3vw,46px)/1.22 SUIT,sans-serif; letter-spacing:-.045em; word-break:keep-all; margin:6px 0 0; }
 .overline { margin:0; color:#f6dcab; }.back-link { position:absolute; left:0; top:0; min-height:44px; padding:8px 12px; background:transparent; color:white; border:0; }.back-link:hover { background:#ffffff20; }
 #frame-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(7px,1.6vw,20px); }
