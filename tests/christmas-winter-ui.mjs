@@ -50,7 +50,16 @@ try {
    return d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1&&rect.top>=0&&rect.bottom<=innerHeight&&t.getBoundingClientRect().bottom<rect.bottom&&parseFloat(getComputedStyle(m).fontSize)>=1.5*parseFloat(getComputedStyle(h).fontSize)&&Number(getComputedStyle(m).fontWeight)>Number(getComputedStyle(h).fontWeight);
   }),name+' fits the viewport and prioritizes the staff instruction');
   assert(await card.locator('.receipt-joy').isVisible());assert.equal(await card.locator('.receipt-event').isVisible(),height>530);
-  assert.equal(await card.locator('img').count(),2);await snap(name,card);
+  const ribbon=card.locator('.receipt-event .poster-ribbon');assert.equal(await ribbon.isVisible(),height>530);
+  if(height>530)assert(await page.evaluate(()=>{
+   const geometry=p=>{const g=p.getBoundingClientRect(),r=p.querySelector('.poster-ribbon').getBoundingClientRect();
+    return [(r.left-g.left)/g.width,(r.top-g.top)/g.height,r.width/g.width,r.height/g.width];};
+   const ref=document.querySelector('#intro-title'),copy=document.querySelector('.receipt-event');
+   const a=geometry(ref),b=geometry(copy);
+   return copy.querySelector('.poster-ribbon').currentSrc===ref.querySelector('.poster-ribbon').currentSrc&&
+    a.every((v,i)=>Math.abs(v-b[i])<.002)&&copy.querySelector('.poster-ribbon').getBoundingClientRect().bottom<document.querySelector('#print-receipt-title').getBoundingClientRect().top;
+  }),name+' aligns the original bow and keeps the message clear');
+  assert.equal(await card.locator('img').count(),3);await snap(name,card);
  }
  assert.deepEqual(errors,[]);console.log('PASS login and dashboard snowfall, controls, reduced motion, clean print media, four responsive receipt sizes.');
 }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));}

@@ -30,9 +30,11 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 .date-stamp b { font:normal clamp(26px,4.6vh,44px)/.95 Georgia,serif; }
 .dateline img { grid-column:3; width:clamp(38px,6.8svh,68px); height:auto; filter:drop-shadow(0 0 10px #d0e6ff80); }
 .opening-joy { width:min(73vw,45svh,447px); height:auto; display:block; margin:0 auto clamp(7px,1.3vh,15px); }
-.opening #intro-title { position:relative; flex:none; width:min(80vw,68svh,calc(111svh - 309px),670px); aspect-ratio:603/477; margin:0; padding:0; line-height:1; }
-.opening-title>img:first-child { width:100%; height:auto; display:block; filter:drop-shadow(0 3px 4px #18234748); }
-.opening-ribbon { position:absolute; width:34.66%; height:auto; top:62.8%; left:31.7%; }
+.poster-title { position:relative; display:block; aspect-ratio:603/477; }
+.opening #intro-title { flex:none; width:min(80vw,68svh,calc(111svh - 309px),670px); margin:0; padding:0; line-height:1; }
+.poster-title>img:first-child { display:block; width:100%; height:auto; }
+.opening-title>img:first-child { filter:drop-shadow(0 3px 4px #18234748); }
+.poster-ribbon { position:absolute; width:34.66%; height:auto; top:62.8%; left:31.7%; }
 .night-ornaments { position:absolute; inset:0; pointer-events:none; z-index:-1; }
 .night-ornaments i { position:absolute; width:clamp(10px,1.4vw,25px); aspect-ratio:94/98; background:url('star.png') center/contain no-repeat; opacity:.78; }
 .night-ornaments i:nth-child(1) { top:26%; left:16%; }.night-ornaments i:nth-child(2) { top:54%; left:24%; width:9px; }
