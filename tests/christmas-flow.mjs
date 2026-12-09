@@ -218,7 +218,7 @@ try{
     const login=await req.post(addr+'print-login',{...options,data:{password:process.env.TEST_PRINT_PASSWORD}});assert.equal(login.status(),200);
     const reg=await req.post(addr+'printer-relay/register',{...options,data:{name:'Local physical layout test',password:process.env.TEST_PRINT_PASSWORD}});assert.equal(reg.status(),200);
     const device=await reg.json(),relay=addr+'printer-relay/'+device.id+'/',auth={Origin:base,Authorization:'Bearer '+device.token};
-    assert.equal((await req.post(relay+'heartbeat',{headers:auth,data:{printers:[{name:'TEST-'+frame,usb:true}]}})).status(),200);
+    assert.equal((await req.post(relay+'heartbeat',{headers:auth,data:{liveDiscovery:true,printers:[{name:'TEST-'+frame,usb:true}]}})).status(),200);
     await admin.goto(base+'/print/');const card=admin.locator('article[data-id="'+id+'"]');await card.waitFor();
     const defaultScale=admin.getByRole('spinbutton',{name:/인쇄 배율/}), jobScale=card.getByLabel('배율 %');
     assert.equal(await defaultScale.inputValue(),'94');assert.equal(await jobScale.inputValue(),'94');

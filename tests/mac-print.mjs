@@ -1,14 +1,13 @@
-import {calendarLayout} from '../mac-print/public/calendar-layout.mjs';
 import http from 'node:http';
 import {printPDF} from '../mac-print/print-pdf.mjs';
 import {createPrintServer} from '../mac-print/server.mjs';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
-const directory=await mkdtemp(join(tmpdir(),'yonsei-test-'));const calls=[];
-const run=async(cmd,args)=>{calls.push([cmd,args]);if(cmd.endsWith('lpstat'))return 'CP1500에 대한 기기: dnssd://test\n';if(cmd.endsWith('lpoptions'))return 'PageSize: Postcard Postcard.Fullbleed';if(cmd.endsWith('/lp')){await new Promise(r=>setTimeout(r,100));return 'request id is CP1500-42 (1 file(s))';}throw Error('Unexpected command');};
+const directory=await mkdtemp(join(tmpdir(),'yonsei-test-'));const calls=[];let plugged=true;
+const run=async(cmd,args)=>{calls.push([cmd,args]);if(cmd.endsWith('lpinfo'))return plugged?'direct usb://Canon/CP1500':'';if(cmd.endsWith('lpstat'))return 'CP1500에 대한 기기: usb://Canon/CP1500\n';if(cmd.endsWith('lpoptions'))return 'PageSize: Postcard Postcard.Fullbleed';if(cmd.endsWith('/lp')){await new Promise(r=>setTimeout(r,100));return 'request id is CP1500-42 (1 file(s))';}throw Error('Unexpected command');};
 let server=createPrintServer({directory,run,hostName:'test.local'});const start=async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));return `http://127.0.0.1:${server.address().port}`;};let base=await start();
 try{
- const state=await(await fetch(base+'/admin/state')).json();const token=new URL(state.connection).hash.slice(1);const jpeg=Buffer.from([255,216,255,192,0,17,8,6,240,4,176,3,1,17,0,2,17,0,3,17,0,255,217]);const id=createHash('sha256').update(jpeg).digest('hex');const landscape=Buffer.from(jpeg);landscape.writeUInt16BE(1200,7);landscape.writeUInt16BE(1776,9);assert.equal((printPDF(landscape,95).toString('latin1').match(/q (?![^\n]*re W n)[^\n]*\/Photo Do/g)||[]).length,4);assert.throws(()=>printPDF(Buffer.from('bad'),95));const headers={Authorization:'Bearer '+token,'Content-Type':'image/jpeg','X-Job-ID':id};
+ const state=await(await fetch(base+'/admin/state')).json();const token=new URL(state.connection).hash.slice(1);const jpeg=Buffer.from([255,216,255,192,0,17,8,6,240,4,176,3,1,17,0,2,17,0,3,17,0,255,217]);const id=createHash('sha256').update(jpeg).digest('hex');const landscape=Buffer.from(jpeg);landscape.writeUInt16BE(1200,7);landscape.writeUInt16BE(1776,9);assert.equal((printPDF(landscape,95).toString('latin1').match(/q (?![^\n]*re W n)[^\n]*\/Photo Do/g)||[]).length,1);assert.throws(()=>printPDF(Buffer.from('bad'),95));const headers={Authorization:'Bearer '+token,'Content-Type':'image/jpeg','X-Job-ID':id};
  assert.equal((await fetch(base+'/jobs',{method:'POST',body:jpeg})).status,401);
  assert.equal(await new Promise(resolve=>{http.get(base+'/admin/state',{headers:{Host:'evil.example'}},r=>{r.resume();resolve(r.statusCode);});}),403);
  assert.equal((await fetch(base+'/jobs',{method:'POST',body:jpeg,headers:{...headers,Origin:'https://evil.example'}})).status,403);
@@ -20,8 +19,13 @@ try{
  const print=(copies,scale,reprint=false,expectedAttempt=0)=>fetch(base+`/admin/jobs/${id}/print`,{method:'POST',headers:admin,body:JSON.stringify({printer:'CP1500',copies,scale,reprint,expectedAttempt})});
  assert.equal((await print(0)).status,400);assert.equal((await print(11)).status,400);
  assert.equal((await print(1,84)).status,400);assert.equal((await print(1,101)).status,400);
+ plugged=false;
+ assert.deepEqual((await(await fetch(base+'/admin/state')).json()).printers,[]);
+ assert.equal((await print(1,94)).status,400);
+ assert.equal(calls.filter(c=>c[0].endsWith('/lp')).length,0);
+ plugged=true;
  const responses=await Promise.all([print(3),print(3)]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
- const lp=calls.filter(c=>c[0].endsWith('/lp'));assert.equal(lp.length,1);assert.ok(lp[0][1].includes('3'));assert.ok(lp[0][1].includes('media=Postcard.Fullbleed'));assert.ok(lp[0][1].includes('print-scaling=none'));assert.ok(lp[0][1].at(-1).endsWith('.pdf'));const pdf=await readFile(lp[0][1].at(-1),'latin1');assert.match(pdf,/MediaBox \[0 0 283\.464567 419\.527559\]/);assert.equal((pdf.match(/q (?![^\n]*re W n)[^\n]*\/Photo Do/g)||[]).length,4);assert.ok(pdf.includes(calendarLayout(1200,1776).find(p=>p.value==='OCT.').paths.filter(p=>p[0]==='M').map(([,x,y])=>`${x} ${1776-y} m`)[0]),'Calendar heading rendered as vector outlines');assert.ok(!lp[0][1].includes('fill'));assert.ok(!lp[0][1].includes('print-scaling=fill'));
+ const lp=calls.filter(c=>c[0].endsWith('/lp'));assert.equal(lp.length,1);assert.ok(lp[0][1].includes('3'));assert.ok(lp[0][1].includes('media=Postcard.Fullbleed'));assert.ok(lp[0][1].includes('print-scaling=none'));assert.ok(lp[0][1].at(-1).endsWith('.pdf'));const pdf=await readFile(lp[0][1].at(-1),'latin1');assert.match(pdf,/MediaBox \[0 0 283\.464567 419\.527559\]/);assert.equal((pdf.match(/q (?![^\n]*re W n)[^\n]*\/Photo Do/g)||[]).length,1);assert.ok(pdf.includes('q 1200 0 0 1776 0 0 cm /Photo Do Q'),'Place the full print sheet once');assert.ok(!lp[0][1].includes('fill'));assert.ok(!lp[0][1].includes('print-scaling=fill'));
  assert.equal((await print(1,94)).status,409);
  const again=await Promise.all([print(2,94,true,1),print(2,94,true,1)]);assert.deepEqual(again.map(r=>r.status).sort(),[200,409]);assert.equal(calls.filter(c=>c[0].endsWith('/lp')).length,2);assert.equal((await print(2,94,true,1)).status,409);
  const job=(await(await fetch(base+'/admin/state')).json()).jobs[0];assert.equal(job.attempt,2);assert.equal(job.scale,94);assert.equal(job.copies,2);assert.equal(job.history.length,2);

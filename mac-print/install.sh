@@ -36,7 +36,7 @@ if [[ -n "$EXISTING_PID" ]]; then
 fi
 mkdir -p "$HELPER_DIR/public" "$AGENT_DIR" "$LOG_DIR"
 chmod 700 "$SUPPORT_DIR" "$HELPER_DIR" "$LOG_DIR"
-cp "$RESOURCE_DIR/server.mjs" "$RESOURCE_DIR/print-pdf.mjs" "$RESOURCE_DIR/relay.mjs" "$RESOURCE_DIR/enroll.mjs" "$HELPER_DIR/"
+cp "$RESOURCE_DIR/connected-printers.mjs" "$RESOURCE_DIR/server.mjs" "$RESOURCE_DIR/print-pdf.mjs" "$RESOURCE_DIR/relay.mjs" "$RESOURCE_DIR/enroll.mjs" "$HELPER_DIR/"
 cp -R "$RESOURCE_DIR/public/." "$HELPER_DIR/public/"
 if [[ ! -f "$SUPPORT_DIR/relay.json" ]] || ! "$NODE_BIN" "$HELPER_DIR/enroll.mjs" --check; then
   if [[ "${1:-}" == "--gui" ]]; then

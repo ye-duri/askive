@@ -1,3 +1,4 @@
+import {connectedPrinters} from './connected-printers.mjs';
 import {startPrinterRelay} from './relay.mjs';
 import http from 'node:http';
 import {printPDF} from './print-pdf.mjs';
@@ -52,7 +53,11 @@ export function createPrintServer({directory=join(homedir(),'Library/Application
  const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
  function auth(req){const a=Buffer.from(req.headers.authorization||''),b=Buffer.from('Bearer '+token);return a.length===b.length&&timingSafeEqual(a,b);}
  async function body(req,max){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>max)throw Error('요청 크기가 너무 큽니다.');chunks.push(chunk);}return Buffer.concat(chunks);}
- async function printers(){const out=await run('/usr/bin/lpstat',['-v']);return out.split('\n').flatMap(l=>{const m=(l.match(/^device for ([^:]+): (.+)$/)||l.match(/^(.+?)에 대한 기기: (.+)$/));return m?[{name:m[1],uri:m[2]}]:[];});}
+ let discovery;
+ function printers(){
+  if(!discovery)discovery=connectedPrinters(run).finally(()=>{discovery=null;});
+  return discovery;
+ }
 
  async function dashboardSession(req,res){
     const {ticket}=JSON.parse((await body(req,1024)).toString());if(typeof ticket!=='string'||ticket.length>256)return json(res,401,{error:'로그인을 다시 확인해 주세요.'});
@@ -148,7 +153,7 @@ export function createPrintServer({directory=join(homedir(),'Library/Application
     if(![0,90].includes(rotation))return json(res,400,{error:'회전은 원본 또는 90도만 가능합니다.'});
     if(!Number.isInteger(scale)||scale<85||scale>100)return json(res,400,{error:'인쇄 배율은 85~100%입니다.'});
     if(!Number.isInteger(copies)||copies<1||copies>10)return json(res,400,{error:'매수는 1~10장입니다.'});
-    if(!(await printers()).some(p=>p.name===printer))return json(res,400,{error:'등록된 프린터를 선택해 주세요.'});
+    if(!(await printers()).some(p=>p.name===printer))return json(res,400,{error:'프린터 연결을 확인한 뒤 다시 선택해 주세요.'});
     const options=await run('/usr/bin/lpoptions',['-p',printer,'-l']);
     if(!options.includes('Postcard.Fullbleed'))return json(res,400,{error:'엽서 무테 용지를 지원하는 CP1500을 선택해 주세요.'});
     if(jobs.get(j.id)!==j||j.state==='sending'||expectedAttempt!==(j.attempt||0)||!Number.isInteger(expectedAttempt))return json(res,409,{error:'작업 상태가 변경됐어요. 새로고침 후 다시 확인해 주세요.'});
