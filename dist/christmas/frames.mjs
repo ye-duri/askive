@@ -14,11 +14,11 @@ export function printPair(strip){
   ctx.drawImage(strip,strip.width,0);
 
   // One light pixel and one dark pixel keep the cutting guide visible on all three frames.
-  const dash=12;
-  for(let y=-dash/2;y<sheet.height;y+=2*dash){
-    ctx.fillStyle='rgba(255,255,255,0.78)';
+  const dash=10, gap=14;
+  for(let y=-dash/2;y<sheet.height;y+=dash+gap){
+    ctx.fillStyle='rgba(255,248,238,0.43)';
     ctx.fillRect(strip.width-1,y,1,dash);
-    ctx.fillStyle='rgba(44,39,43,0.68)';
+    ctx.fillStyle='rgba(44,39,43,0.38)';
     ctx.fillRect(strip.width,y,1,dash);
   }
   return sheet;

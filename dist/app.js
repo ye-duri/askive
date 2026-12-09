@@ -1,6 +1,6 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {christmasFrames, printPair} from './christmas/frames.mjs?v=print-cut-guide';
+import {christmasFrames, printPair} from './christmas/frames.mjs?v=soft-cut-guide';
 import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=picker-start';
 import {createChristmasCues} from './christmas/sounds.mjs?v=single-welcome';
 const winterCues=createChristmasCues();
