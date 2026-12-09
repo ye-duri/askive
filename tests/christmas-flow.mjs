@@ -219,16 +219,22 @@ try{
     const reg=await req.post(addr+'printer-relay/register',{...options,data:{name:'Local physical layout test',password:process.env.TEST_PRINT_PASSWORD}});assert.equal(reg.status(),200);
     const device=await reg.json(),relay=addr+'printer-relay/'+device.id+'/',auth={Origin:base,Authorization:'Bearer '+device.token};
     assert.equal((await req.post(relay+'heartbeat',{headers:auth,data:{printers:[{name:'TEST-'+frame,usb:true}]}})).status(),200);
-    await admin.goto(base+'/print/');const card=admin.locator('article[data-id="'+id+'"]');await card.locator('.pair-note').waitFor();
-    await admin.locator('#pair-scale').fill('100');await admin.locator('#pair-scale').press('Tab');
-    assert.equal(await card.locator('input').count(),2);assert.equal(await card.getByLabel('배율 %').inputValue(),'100');assert.equal(await card.getByLabel('용지 매수').inputValue(),'1');assert.equal(await card.locator('.rotate').count(),0);
+    await admin.goto(base+'/print/');const card=admin.locator('article[data-id="'+id+'"]');await card.waitFor();
+    const defaultScale=admin.getByRole('spinbutton',{name:/인쇄 배율/}), jobScale=card.getByLabel('배율 %');
+    assert.equal(await defaultScale.inputValue(),'94');assert.equal(await jobScale.inputValue(),'94');
+    assert.equal(await card.locator('input').count(),2);assert.equal(await card.getByLabel('용지 매수').inputValue(),'1');assert.equal(await card.locator('.rotate').count(),0);
     await admin.locator('#printer').selectOption(device.id+'::TEST-'+frame);
     await card.locator('canvas:visible').waitFor();
-    const previewOK=await card.evaluate(el=>{const c=el.querySelector('canvas'),i=el.querySelector('img'),r=document.createElement('canvas');r.width=i.naturalWidth;r.height=i.naturalHeight;r.getContext('2d').drawImage(i,0,0);if(c.width!==1200||c.height!==1776||r.width!==1200)return false;const a=c.getContext('2d').getImageData(0,0,1200,1776).data,b=r.getContext('2d').getImageData(0,0,1200,1776).data;return a.every((v,k)=>v===b[k]);});assert(previewOK);
-    await admin.locator('#pair-scale').fill('94');await admin.locator('#pair-scale').press('Tab');
-    await admin.reload();await card.locator('canvas:visible').waitFor();
-    assert.equal(await card.getByLabel('배율 %').inputValue(),'94');
-    const scale=j===1?85:94;await card.getByLabel('배율 %').fill(String(scale));
+    const scale=j===1?85:94;
+    if(j===1){
+     await defaultScale.fill('100');await defaultScale.press('Tab');
+     await admin.reload();await card.locator('canvas:visible').waitFor();
+     assert.equal(await jobScale.inputValue(),'100');
+     const previewOK=await card.evaluate(el=>{const c=el.querySelector('canvas'),i=el.querySelector('img'),r=document.createElement('canvas');r.width=i.naturalWidth;r.height=i.naturalHeight;r.getContext('2d').drawImage(i,0,0);if(c.width!==1200||c.height!==1776||r.width!==1200)return false;const a=c.getContext('2d').getImageData(0,0,1200,1776).data,b=r.getContext('2d').getImageData(0,0,1200,1776).data;return a.every((v,k)=>v===b[k]);});assert(previewOK);
+     await defaultScale.fill('94');await defaultScale.press('Tab');
+     await card.locator('canvas:visible').waitFor();
+     await jobScale.fill(String(scale));
+    }
     assert(await card.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,1,1).data.every(v=>v===255)));
     await card.locator('button.print').click();await admin.waitForFunction(()=>document.querySelector('#status').textContent.includes('요청했습니다'));
     const command=(await (await req.get(relay+'commands',{headers:auth})).json()).commands.find(c=>c.album===id);

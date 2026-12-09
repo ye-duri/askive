@@ -10,7 +10,7 @@ const base=process.env.SITE_URL||'http://127.0.0.1:'+server.address().port;
 let browser;
 try {
  browser=await chromium.launch({channel:'chrome'});const ctx=await browser.newContext({viewport:{width:1024,height:768},locale:'ko-KR',reducedMotion:'no-preference'});
- const now=Date.now(), ids=['ab'.repeat(24),'cd'.repeat(24)], jobs=ids.map((id,i)=>({id,layout:'christmas-pair',state:'waiting',createdAt:new Date(Math.max(now,Date.UTC(2026,11,9))-i*60000),expiresAt:new Date(Math.max(now,Date.UTC(2026,11,9))+86400000)}));
+ const now=Date.now(), ids=['ab'.repeat(24),'cd'.repeat(24)], jobs=ids.map((id,i)=>({id,layout:i===0?'christmas-pair':'standard',state:'waiting',createdAt:new Date(Math.max(now,Date.UTC(2026,11,9))-i*60000),expiresAt:new Date(Math.max(now,Date.UTC(2026,11,9))+86400000)}));
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const snap=async(name,el)=>{if(out){await mkdir(out,{recursive:true});await (el||page).screenshot({path:path.join(out,name+'.png')});}};
  // Only public frame samples and synthetic jobs are used, including when validating the deployed site.
@@ -34,6 +34,15 @@ try {
  assert.equal((await animations()).length,2);
  await page.locator('#password').fill('test');await page.locator('#login-button').click();await page.locator('#dashboard').waitFor();
  await page.waitForFunction(()=>document.querySelectorAll('.picture canvas:not([hidden])').length===2);
+ const scale=page.locator('.printer-panel input[type=number]'),jobScales=page.getByLabel('배율 %',{exact:true});
+ assert.equal(await scale.count(),1);assert.equal(await scale.inputValue(),'94');
+ assert.equal(await page.locator('.pair-note, .paper-guide, .login-pair').count(),0);
+ await scale.fill('92');await scale.press('Tab');
+ assert.deepEqual(await jobScales.evaluateAll(inputs=>inputs.map(i=>i.value)),['92','92']);
+ await page.reload();await jobScales.first().waitFor();
+ assert.equal(await scale.inputValue(),'92');
+ await scale.fill('94');await scale.press('Tab');
+ assert.deepEqual(await jobScales.evaluateAll(inputs=>inputs.map(i=>i.value)),['94','94']);
  assert.equal((await animations()).length,2);
  assert(await page.locator('#printer').isEnabled());assert(await page.locator('.job .print').first().isEnabled());
  assert.equal(await snow.evaluate(e=>getComputedStyle(e).pointerEvents),'none');
