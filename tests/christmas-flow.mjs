@@ -174,6 +174,15 @@ try{
   const result=await page.evaluate(async ([a,b])=>{
    async function decode(src){let i=new Image();i.src='data:image/jpeg;base64,'+src;await i.decode();return i;}
    const g=await decode(a),p=await decode(b);const c=document.createElement('canvas');c.width=p.width;c.height=p.height;const ctx=c.getContext('2d');ctx.drawImage(p,0,0);
+   // The two outer edges are unmarked copies of the artwork on either side of the cut.
+   const pixels=ctx.getImageData(0,0,p.width,p.height).data;
+   const green=(x,y)=>pixels[(y*p.width+x)*4+1];
+   function edgeDifference(y){
+    return Math.abs(green(599,y)-green(1199,y))+Math.abs(green(600,y)-green(0,y));
+   }
+   for(let y=24;y<p.height-12;y+=24){
+    if(edgeDifference(y)<35||edgeDifference(y+12)>25)throw Error('Missing or solid cutting guide at row '+y);
+   }
    let same=0,total=0,dark=0;for(let y=1633;y<1747;y+=3)for(let x=457;x<571;x+=3){let v=ctx.getImageData(x,y,1,1).data[0],w=ctx.getImageData(x+600,y,1,1).data[0];if(Math.abs(v-w)<18)same++;if(v<35)dark++;total++;}
    return [g.width,g.height,p.width,p.height,same/total,dark/total];
   },[galleryImg,print]);assert.deepEqual(result.slice(0,4),[600,1776,1200,1776]);assert(result[4]>.99 && result[5]>.18);
