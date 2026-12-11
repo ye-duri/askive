@@ -9,21 +9,25 @@
 /* Begin PBXBuildFile section */
 		0000000000000000000000C8 /* YonseiStudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000064 /* YonseiStudioApp.swift */; };
 		0000000000000000000000C9 /* StudioWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000065 /* StudioWebView.swift */; };
+		0000000000000000000000CA /* KioskLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000066 /* KioskLaunch.swift */; };
 		000000000000000000000201 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000101 /* Assets.xcassets */; };
 		000000000000000000000202 /* butter.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000102 /* butter.png */; };
 		000000000000000000000203 /* blue.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000103 /* blue.png */; };
 		000000000000000000000204 /* red.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000104 /* red.png */; };
+		000000000000000000000205 /* launch.json in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000105 /* launch.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000064 /* YonseiStudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YonseiStudioApp.swift; sourceTree = "<group>"; };
 		000000000000000000000065 /* StudioWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioWebView.swift; sourceTree = "<group>"; };
+		000000000000000000000066 /* KioskLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KioskLaunch.swift; sourceTree = "<group>"; };
 		00000000000000000000006E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000078 /* YonseiStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = YonseiStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000101 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		000000000000000000000102 /* butter.png */ = {isa = PBXFileReference; explicitFileType = file; name = "butter.png"; path = "../../dist/christmas/butter.png"; sourceTree = "<group>"; };
 		000000000000000000000103 /* blue.png */ = {isa = PBXFileReference; explicitFileType = file; name = "blue.png"; path = "../../dist/christmas/blue.png"; sourceTree = "<group>"; };
 		000000000000000000000104 /* red.png */ = {isa = PBXFileReference; explicitFileType = file; name = "red.png"; path = "../../dist/christmas/red.png"; sourceTree = "<group>"; };
+		000000000000000000000105 /* launch.json */ = {isa = PBXFileReference; explicitFileType = file; name = "launch.json"; path = "../../dist/ipad/launch.json"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,10 +54,12 @@
 			children = (
 				000000000000000000000064 /* YonseiStudioApp.swift */,
 				000000000000000000000065 /* StudioWebView.swift */,
+				000000000000000000000066 /* KioskLaunch.swift */,
 				000000000000000000000101 /* Assets.xcassets */,
 				000000000000000000000102 /* butter.png */,
 				000000000000000000000103 /* blue.png */,
 				000000000000000000000104 /* red.png */,
+				000000000000000000000105 /* launch.json */,
 				00000000000000000000006E /* Info.plist */,
 			);
 			path = YonseiStudio;
@@ -120,6 +126,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000204 /* red.png in Resources */,
+				000000000000000000000205 /* launch.json in Resources */,
 				000000000000000000000203 /* blue.png in Resources */,
 				000000000000000000000202 /* butter.png in Resources */,
 				000000000000000000000201 /* Assets.xcassets in Resources */,
@@ -135,6 +142,7 @@
 			files = (
 				0000000000000000000000C8 /* YonseiStudioApp.swift in Sources */,
 				0000000000000000000000C9 /* StudioWebView.swift in Sources */,
+				0000000000000000000000CA /* KioskLaunch.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

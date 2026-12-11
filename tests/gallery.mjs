@@ -16,3 +16,22 @@ assert.equal((await call('albums/'+album.id,'DELETE')).status,200);assert.equal(
 const expired=await (await call('albums','POST',consentBody)).json();store.get(expired.id+'/meta').v=JSON.stringify({expiresAt:Date.now()-1,ready:true});assert.equal((await call('albums/'+expired.id)).status,410);assert.equal(store.size,0);
 await call('albums','POST',consentBody);await cleanup(env.PHOTOS,Date.now()+86401000);assert.equal(store.size,0);
 console.log('PASS: QR auth, origin, private read tokens, upload validation, no-store, delete, 24-hour expiry, cleanup.');
+
+// A failed batch must leave the album unpublished and settle all writes before retry.
+const retryAlbum=await (await call('albums','POST',consentBody)).json();
+const put=env.PHOTOS.put.bind(env.PHOTOS);let pending=0,peak=0,fail=true;
+env.PHOTOS.put=async(k,...args)=>{
+ if(!/\/[0-9]$/.test(k))return put(k,...args);
+ pending++;peak=Math.max(peak,pending);
+ try{
+  await new Promise(r=>setTimeout(r,2));
+  assert.equal(JSON.parse(store.get(retryAlbum.id+'/meta').v).ready,false);
+  if(fail&&k.endsWith('/1'))throw Error('test storage failure');
+  return await put(k,...args);
+ }finally{pending--;}
+};
+assert.notEqual((await call('albums/'+retryAlbum.id,'PUT',photos())).status,200);
+assert.equal(pending,0);assert.equal((await call('albums/'+retryAlbum.id)).status,409);
+fail=false;assert.equal((await call('albums/'+retryAlbum.id,'PUT',photos())).status,200);
+assert(peak>=2&&peak<=3);assert.equal((await call('albums/'+retryAlbum.id)).status,200);
+console.log('PASS: bounded image writes, partial failure stays private, retry completes.');

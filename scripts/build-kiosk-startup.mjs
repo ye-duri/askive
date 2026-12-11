@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import {makeIPadLaunch} from './ipad-launch.mjs';
 import {readFile, writeFile, mkdir, rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -38,3 +39,8 @@ else {
   for(const [old] of html.match(marker)[0].matchAll(/startup\/(?:studio|kiosk)-[a-f0-9]{16}\.(?:css|js)/g))
     if(!current.has(old))await rm(path.join(root,old),{force:true});
 }
+
+const pack=await makeIPadLaunch(root,next,js.outputFiles[0].text,css.outputFiles[0].text);
+const launch=path.join(root,'ipad','launch.json');
+if(checking){if(!(await readFile(launch)).equals(pack))throw Error('Stale iPad launch file: run npm run build:startup');}
+else{await mkdir(path.dirname(launch),{recursive:true});await writeFile(launch,pack);}

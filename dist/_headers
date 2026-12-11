@@ -16,3 +16,6 @@
 
 /startup/*
   Cache-Control: public, max-age=31536000, immutable
+
+/ipad/launch.json
+  Cache-Control: public, max-age=0, must-revalidate

@@ -52,34 +52,51 @@ struct StudioWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
         let onState: (StudioPageState) -> Void
         var settingsRevision = 0, retryRevision = 0, lastSetup = false
+        private weak var activeWeb: WKWebView?
+        private var loadingLocal = false, checkedForUpdate = false
         private var navigation: WKNavigation?
         private var watchdog: Task<Void, Never>?
         init(onState: @escaping (StudioPageState) -> Void) { self.onState = onState }
-        func open(_ web: WKWebView, setup: Bool) {
+        func open(_ web: WKWebView, setup: Bool, useBundle: Bool = true) {
+            activeWeb = web
             lastSetup = setup
             let url = URL(string: setup ? "https://askive.pages.dev/?setup=1" : "https://askive.pages.dev/")!
-            navigation = web.load(URLRequest(url: url))
+            let request = URLRequest(url: url)
+            if useBundle, let pack = KioskLaunch.current() {
+                loadingLocal = true
+                navigation = web.loadSimulatedRequest(request, response: pack.response(for: url), responseData: Data(pack.html.utf8))
+            } else {
+                loadingLocal = false
+                navigation = web.load(request)
+            }
         }
         private func show(_ state: StudioPageState) {
             watchdog?.cancel()
             onState(state)
         }
+        private func recover() {
+            if loadingLocal, let web = activeWeb {
+                KioskLaunch.discardUpdate()
+                open(web, setup: lastSetup, useBundle: false)
+            } else { show(.failed) }
+        }
         func trusted(_ url: URL?) -> Bool {
             url?.scheme == "https" && url?.host == "askive.pages.dev" && (url?.port == nil || url?.port == 443)
         }
         func webView(_ webView: WKWebView, didStartProvisionalNavigation n: WKNavigation!) {
-            navigation = n
+            guard navigation === n else { return }
             show(.loading)
+            let delay = loadingLocal ? 5 : 20
             watchdog = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(20))
-                if !Task.isCancelled { self?.show(.failed) }
+                try? await Task.sleep(for: .seconds(delay))
+                if !Task.isCancelled { self?.recover() }
             }
         }
         func webView(_ webView: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError error: Error) {
-            if navigation === n { show(.failed) }
+            if navigation === n { recover() }
         }
         func webView(_ webView: WKWebView, didFail n: WKNavigation!, withError error: Error) {
-            if navigation === n { show(.failed) }
+            if navigation === n { recover() }
         }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { show(.failed) }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
@@ -88,7 +105,13 @@ struct StudioWebView: UIViewRepresentable {
                 replyHandler(nil, "Unsupported origin"); return
             }
             if message.name == "studioReady" {
-                show(.ready); replyHandler(nil, nil); return
+                loadingLocal = false
+                show(.ready)
+                if !checkedForUpdate {
+                    checkedForUpdate = true
+                    Task(priority: .utility) { await KioskLaunch.refresh() }
+                }
+                replyHandler(nil, nil); return
             }
             // Only return the three public frame images, and only if they match this edition of the website.
             guard message.name == "studioFrame", let request = message.body as? [String:String],

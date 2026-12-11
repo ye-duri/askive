@@ -228,7 +228,14 @@ function renderSelection() {
   shotSession.photos.forEach((photo,index)=>{
     const button=document.createElement('button');button.className='photo-choice';button.disabled=busy;
     const uses=chosen.filter(i=>i===index).length;button.setAttribute('aria-pressed',String(uses>0));button.setAttribute('aria-label',`${index+1}번 사진 추가${uses?`, ${uses}칸에 사용 중`:''}`);
-    const thumb=photoTile(photo,{w:420,h:Math.round(420*ratio)},$('photo-filter').value || 'original');
+    // Choosing another slot doesn't change the six thumbnails. Reuse their pixel buffers on iPad.
+    const filter=$('photo-filter').value||'original',height=Math.round(420*ratio);
+    const cache=shotSession.thumbs??=[];
+    let thumb=cache[index];
+    if(!thumb||thumb.height!==height||thumb.dataset.filter!==filter){
+      if(thumb){thumb.width=1;thumb.height=1;}
+      thumb=photoTile(photo,{w:420,h:height},filter);thumb.dataset.filter=filter;cache[index]=thumb;
+    }
     const label=document.createElement('span');label.textContent=`사진 ${index+1}`;button.append(thumb,label);
     button.onclick=()=>{
       if(busy)return;
@@ -413,7 +420,7 @@ async function chooseFrame(frame){
 for(const frame of christmasFrames){
  const card=document.createElement('button');card.type='button';card.className='winter-frame';card.dataset.frame=frame.id;card.setAttribute('aria-pressed','false');
  card.style.setProperty('--swatch',frame.swatch);
- const image=document.createElement('img');image.loading='lazy';image.src=frame.sample;image.alt='';image.width=232;image.height=687;
+ const image=document.createElement('img');image.loading='lazy';image.src=document.getElementById('bundled-preview-'+frame.id)?.content||frame.sample;image.alt='';image.width=232;image.height=687;
  const name=document.createElement('strong');name.textContent=frame.name;
  const mark=document.createElement('span');mark.className='pick-mark';mark.setAttribute('aria-hidden','true');mark.textContent='✓';
  card.append(image,name,mark);card.onclick=()=>chooseFrame(frame);$('frame-options').append(card);
@@ -461,6 +468,7 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   sessionRun++;cameraRun++;countdownRun++;
   stopStream();busy=false;cameraBusy=false;
   for(const photo of shotSession?.photos||[]){photo.width=1;photo.height=1;}
+  for(const thumb of shotSession?.thumbs||[]){thumb.width=1;thumb.height=1;}
   if(shotSession)shotSession.originalJpegs.length=0;
   $('print-receipt').close();
   choiceVersion++;choice=null;selected=null;loadingChoice=false;
