@@ -62,7 +62,7 @@ try{
   assert.equal(await page.locator('#frame-options [aria-pressed="true"]').count(),0);
   assert.equal(await page.evaluate(()=>window.scrollY),0);
  };
- for(const [j,frame] of ['butter','blue','red','red','red'].entries()){
+ for(const [j,frame] of ['butter','blue','red','red','red','blue'].entries()){
   if(j===3){await setup();await page.locator('#device-music-file').setInputFiles({name:'local-test.wav',mimeType:'audio/wav',buffer:wav});await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('local-test.wav'));}
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   assert(await page.locator('#device-music-setup').isHidden());
@@ -145,9 +145,39 @@ try{
   assert(!(await page.evaluate(()=>window.cues)).includes(clips.ready[0]));
   assert.equal(await page.locator('.preview-slot').count(),4);
   if(j===0){assert(await page.locator('#selection-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='800'));await snap('04-selection');}
+  let unlock,seenStage=false,firstFailure=true,printPosts=0;
+  const held=new Promise(r=>{unlock=r;});
+  const intercept=async route=>{
+   const req=route.request();
+   if(req.url().endsWith('/print')&&req.method()==='POST')printPosts++;
+   if(req.headers()['x-yonsei-upload-part']==='finish'){
+    seenStage=true;
+    if(j===1&&firstFailure){firstFailure=false;return route.abort('failed');}
+    if(j===0||j===5)await held;
+   }
+   return route.continue();
+  };
+  await page.route('**/api/gallery/albums/**',intercept);
+  const clicked=Date.now();
   if(j===2)await page.clock.setFixedTime(new Date(Date.now()+91000));
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
+  if(j===0||j===5){
+   await page.locator('#result').evaluate(i=>i.decode());
+   assert(await page.locator('#album-qr-open').isDisabled());
+   assert(await page.locator('#transition-loading').isHidden());
+   console.log('PASS preview decoded before final upload could finish ('+(Date.now()-clicked)+' ms including test tap)');
+   if(j===5){
+    await page.locator('#print-open').click();await page.locator('#print-receipt').waitFor();
+    assert.equal(printPosts,0);assert.equal(await page.locator('#print-receipt.is-complete').count(),0);
+    unlock();await page.locator('#print-receipt.is-complete').waitFor();assert.equal(printPosts,1);assert(seenStage);
+    await page.unroute('**/api/gallery/albums/**',intercept);await assertHome();console.log('PASS early print waits for storage and queues exactly once');continue;
+   }
+   unlock();
+  }
+  if(j===1){await page.locator('#save-retry').waitFor();assert(await page.locator('#result').isVisible());await page.locator('#save-retry').click();}
+  await page.waitForFunction(()=>!document.getElementById('album-qr-open').disabled);
+  await page.unroute('**/api/gallery/albums/**',intercept);
   await page.waitForFunction(at=>window.cues.filter(c=>c===at).length===1,clips.ready[0]);
   // Wait past the old fade-out, including when selection auto-completes.
   const resultTime=await page.evaluate(()=>window.music.currentTime);

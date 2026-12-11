@@ -3,3 +3,23 @@ const store=new Map(),env={CLEANUP_ENABLED:'1',KIOSK_SECRET:'capture-test-server
 assert.equal((await call('capture/start','POST',null,{Origin:'https://evil.invalid'})).status,403);const a=await call('capture/start','POST');cookie=a.headers.get('set-cookie').split(';')[0];assert.match(cookie,/ys_capture=/);assert.equal((await(await call('config')).json()).captureAuthorized,true);assert.equal((await(await call('config')).json()).authorized,false);assert.equal((await call('web-print')).status,401);
 const album=await(await call('albums','POST',JSON.stringify({printOnly:true,consent:false,captureCount:6}))).json();const owned=cookie;const b=await call('capture/start','POST',null,{Cookie:''});cookie=b.headers.get('set-cookie').split(';')[0];assert.notEqual(cookie,owned);assert.equal((await call('albums/'+album.id,'DELETE')).status,401);assert.equal((await call('albums/'+album.id+'/qr','POST',JSON.stringify({consent:true,policyVersion:'2026-09-26-qr-v1'}))).status,401);cookie=owned;
 assert.equal((await call('albums/'+album.id+'/qr','POST',JSON.stringify({consent:true,policyVersion:'2026-09-26-qr-v1'}))).status,200);const data=new FormData();for(const i of [0,1,2,3,4,5,8])data.append(String(i),new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'photo.jpg');assert.equal((await call('albums/'+album.id,'PUT',data)).status,200);assert.equal((await call('albums/'+album.id+'/print','POST')).status,200);cookie='';assert.deepEqual((await(await call('albums/'+album.id)).json()).photoIndexes,[8,0,1,2,3,4,5]);assert.equal((await call('albums/'+album.id+'/6')).status,404);assert.equal((await call('albums/'+album.id,'DELETE')).status,401);console.log('PASS: automatic no-code capture session, own-album-only writes, QR generation, print enqueue, no dashboard privileges.');
+
+cookie=owned;
+const staged=await(await call('albums','POST',JSON.stringify({consent:true,policyVersion:'2026-12-09-christmas-qr',captureCount:6}))).json();
+const draft='albums/'+staged.id,orig={'X-Yonsei-Upload-Part':'originals'},final={'X-Yonsei-Upload-Part':'finish','X-Yonsei-Print-QR':'embedded'};
+const files=(slots)=>{const f=new FormData();for(const i of slots)f.append(String(i),new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'test.jpg');return f;};
+const six=[0,1,2,3,4,5];
+assert.equal((await call(draft,'PUT',files([8,9]),final)).status,409);
+assert.equal((await call(draft,'PUT',files(six),{...orig,Cookie:''})).status,401);
+assert.equal((await call(draft,'PUT',files([0]),orig)).status,400);
+assert.equal((await call(draft,'PUT',files(six),orig)).status,200);
+assert.equal((await call(draft+'/0','GET',undefined,{Cookie:''})).status,409);
+assert.equal((await call(draft+'/print','POST')).status,409);
+assert.equal((await call(draft,'PUT',files([8]),final)).status,400);
+assert.equal((await call(draft,'PUT',files([8,9]),final)).status,200);
+assert.equal((await call(draft,'PUT',files([8,9]),final)).status,200);
+assert.deepEqual((await(await call(draft)).json()).photoIndexes,[8,...six]);
+assert.equal((await call(draft+'/9')).status,403);
+assert.equal(JSON.parse(store.get(staged.id+'/meta').v).printRequested,false);
+assert.equal((await call(draft+'/print','POST')).status,200);
+console.log('PASS: private staged originals, final pair, idempotent retry and explicit print.');
