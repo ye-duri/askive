@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../dist/',import.meta.url)), checking=process.argv.includes('--check');
 const options={absWorkingDir:root,bundle:true,minify:true,write:false,target:['safari17','chrome110'],legalComments:'inline'};
 const [js,css]=await Promise.all([
-  build({...options,stdin:{contents:"import './app.js'; import './delivery.js';",resolveDir:root,loader:'js'},format:'esm',external:['/print/vendor/qrcode.mjs']}),
+  build({...options,stdin:{contents:"import './app.js'; import './delivery.js';",resolveDir:root,loader:'js'},format:'esm'}),
   build({...options,stdin:{contents:['styles.css','post-office.css','christmas/snow.css','christmas/event.css'].map(f=>'@import "./'+f+'";').join('\n'),resolveDir:root,loader:'css'},plugins:[{
     name:'keep-existing-public-assets',
     setup(b){b.onResolve({filter:/.*/},args=>{

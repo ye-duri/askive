@@ -1,6 +1,7 @@
 // One album per guest. The private print sheet and public gallery have independent readiness.
 export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTheme, onRetry=()=>{}) {
  let album,reserving,closed=false,pinned=false,finalizing,uploading,printing,keep=false;
+ const reservationKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const active=()=>{if(closed||album?.expiresAt<=Date.now())throw Error('사진함 이용이 종료됐어요.');};
  const path=()=>'/api/gallery/albums/'+album.id;
  async function reliable(part,perform){
@@ -17,8 +18,13 @@ export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTh
  function reserve(){
   active();if(album)return Promise.resolve(album);
   return reserving??=(async()=>{
-   await api('/api/gallery/capture/start',{method:'POST'});active();
-   album=await api('/api/gallery/albums',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,policyVersion,captureCount:6,printTheme,finalFirst:true})});
+   const connect=()=>reliable('reserve',()=>api('/api/gallery/capture/start',{method:'POST'},12000));
+   const claim=()=>reliable('reserve',()=>api('/api/gallery/albums',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,policyVersion,captureCount:6,printTheme,finalFirst:true,reservationKey})},15000));
+   await connect();active();
+   try{album=await claim();}catch(error){
+    if(error.status!==401)throw error;
+    await connect();active();album=await claim();
+   }
    active();return album;
   })().finally(()=>{reserving=null;});
  }

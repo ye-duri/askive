@@ -1,6 +1,7 @@
 import {createAlbumDelivery} from './christmas/album-delivery.mjs';
 import {compactGalleryUrl} from './gallery-link.mjs';
-const loadQR = () => import('/print/vendor/qrcode.mjs');
+/*! QR Code Generator (c) 2009 Kazuhiko Arase, MIT license. */
+import qrcode from './print/vendor/qrcode.mjs';
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=bundled-art';
 import {getFrameArt} from './christmas/frame-art.mjs';
 import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=picker-start';
@@ -48,7 +49,7 @@ function canCapture() {
 function controls() {
  const loading=initializing||cameraBusy||(busy&&!automatic&&selecting);
  $('transition-loading').hidden=!loading;
- $('transition-loading-text').textContent=busy&&!automatic&&selecting?'네 컷을 완성하고 있어요':'로딩 중이에요.';
+ $('transition-loading-text').textContent=busy&&!automatic&&selecting?(shotSession?.reservationRetry?'사진은 그대로예요. 사진함 연결을 자동으로 다시 시도하고 있어요.':'네 컷을 완성하고 있어요'):'로딩 중이에요.';
  $('transition-loading').setAttribute('aria-busy',String(loading));
  for(const [cls,on] of Object.entries({'is-intro':phase==='intro','is-frame-step':phase==='frames','is-permission':phase==='permission','is-shooting':phase==='shoot'&&!blob&&!selecting,'is-selecting':selecting,'is-result':!!blob}))document.body.classList.toggle(cls,on);
  $('intro-panel').hidden=phase!=='intro';
@@ -325,17 +326,18 @@ function openSelection() {
   phase='shoot';selecting=true; $('result').hidden=true; $('result-actions').hidden=true;
   $('stage-label').textContent='03 / 사진 선택';renderSelection();controls();window.scrollTo(0,0);startSelectionClock();
   // Consent was given on capture start; the draft stays private until both final files are saved.
-  const session=shotSession;
+  void prepareOriginals(shotSession).catch(()=>{});
+}
+function startReservation(session){
   session.delivery=createAlbumDelivery(apiJSON,()=>prepareOriginals(session),qrPolicyVersion,selected.printTheme,(part,code)=>{
    console.warn('사진 전송 자동 재시도',part,code||'network');
+   if(part==='reserve'){session.reservationRetry=true;if(session===shotSession&&busy&&selecting)controls();}
    if(part==='print')session.onPrintRetry?.();
    if(session===shotSession&&resultJob){
     status('연결을 다시 확인하고 있어요. 사진은 자동으로 전송됩니다.');
    }
   });
-  void loadQR().catch(()=>{});
-  void session.delivery.reserve().catch(()=>{});
-  void prepareOriginals(session).catch(()=>{});
+  void session.delivery.reserve().then(()=>{session.reservationRetry=false;},()=>{});
 }
 function waitCaptureTick(){
  return new Promise(resolve=>{
@@ -349,7 +351,7 @@ async function capture() {
  status('');
  if(!shotSession){winterCues.stop();void winterCues.play(buttonAudio,'prepare');}
  $('capture-admin').open=false;automatic=true;busy=true;const run=++countdownRun;const revision=sessionRun;
- if(!shotSession)shotSession={photos:[],taken:0,originalJpegs:[]};controls();
+ if(!shotSession){shotSession={photos:[],taken:0,originalJpegs:[]};startReservation(shotSession);}controls();
  try {
   while(shotSession.taken<CAPTURE_TOTAL){
    $('shot-progress').textContent=`${shotSession.taken+1} / ${CAPTURE_TOTAL}장 · 포즈를 준비해 주세요`;
@@ -397,11 +399,14 @@ $('finish-selection').onclick=async()=>{
   }catch(e){
     if(revision===sessionRun){
       if([401,404,410].includes(e.status))album=null;
-      $('selection-status').textContent=(e.message||'사진함을 준비하지 못했어요.')+' 선택한 사진은 그대로예요. 완성하기를 다시 눌러 주세요.';
+      $('finish-error-message').textContent=(e.message||'사진함을 준비하지 못했어요.')+' 선택한 네 컷은 그대로 보관 중이에요.';
+      if(!$('finish-error').open)$('finish-error').showModal();
     }
   }
   finally{if(revision===sessionRun){busy=false;try{if(selecting)renderSelection();}finally{controls();}}}
 };
+$('finish-retry').onclick=()=>{$('finish-error').close();$('finish-selection').onclick();};
+$('finish-edit').onclick=()=>{$('finish-error').close();};
 function filename(ext) { return `moment-${new Date().toISOString().replace(/[:.]/g,'-')}.${ext}`; }
 function download(data, name) { const url=URL.createObjectURL(data); const a=document.createElement('a'); a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000); }
 $('start').onclick = openShooting;
@@ -532,7 +537,7 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   $('photo-filter').value='original';$('selection-status').textContent='';
   $('result-admin-tools').open=false;$('result').hidden=true;$('result-actions').hidden=true;
   $('countdown').hidden=true;$('welcome').hidden=false;
-  for(const id of ['idle-dialog','album-qr-dialog'])if($(id).open)$(id).close();
+  for(const id of ['idle-dialog','album-qr-dialog','finish-error'])if($(id).open)$(id).close();
   $('album-qr-code').removeAttribute('src');
   album=null;automatic=false;idleWarning=false;printing=false;externalActionStarted=0;lastActivity=Date.now();
   phase='intro';controls();status(message);
@@ -655,7 +660,6 @@ function prepareOriginals(session){
 }
 async function renderDelivery(job,id){
  if(job.artId===id&&job.art)return job.art;
- const {default:qrcode}=await loadQR();
  if(job!==resultJob)throw Error('촬영이 종료됐어요.');
  const qr=makeAlbumQR(id,qrcode),canvas=job.canvas;
  canvas.getContext('2d').drawImage(qr,453,1629);
