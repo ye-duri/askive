@@ -19,6 +19,13 @@ try{
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
  await page.addInitScript(()=>{
   window.cues=[];window.musicCalls=0;
+  window.qrSources=[];
+  const encode=HTMLCanvasElement.prototype.toDataURL;
+  HTMLCanvasElement.prototype.toDataURL=function(...args){
+   const src=encode.apply(this,args);
+   if(this.width===123&&this.height===123)window.qrSources.push(src);
+   return src;
+  };
   const bufferStart=AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start=function(...args){if(args.length===3)window.cues.push(args[1]);return bufferStart.apply(this,args);};
   const create=AudioContext.prototype.createMediaElementSource;
@@ -126,6 +133,8 @@ try{
   assert(await page.locator('#music-retry').isHidden());
   assert(j===3?await page.evaluate(()=>window.music.currentSrc.startsWith('blob:')):await page.evaluate(()=>window.music.currentSrc.endsWith('/good-news-instrumental.m4a')&&Math.abs(window.music.duration-200.43)<.25));
   if(j===0){await snap('03-camera');await page.waitForFunction(last=>window.cues.includes(last),clips.last[0]);assert.deepEqual(await page.evaluate(()=>window.cues.filter(c=>c!==0)),['prepare','tick','middle','last'].map(k=>clips[k][0]));}
+  await page.waitForFunction(()=>window.qrSources.length===1);
+  assert(await page.locator('#selection-panel').isHidden(),'QR is ready during capture');
   await page.locator('#capture-admin summary').click();
   for(let i=0;i<6;i++){
    await page.waitForFunction(n=>document.querySelector('#shot-progress').textContent.startsWith(n+' / 6장 · 포즈'),i+1);
@@ -165,6 +174,7 @@ try{
   if(j===2)await page.clock.setFixedTime(new Date(Date.now()+91000));
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
+  assert(await page.evaluate(()=>window.qrSources.length===1&&document.querySelector('#album-qr-code').src===window.qrSources[0]),'Reuse precisely the QR prepared during capture');
   if(j===7){
    await page.locator('#print-open').click();await page.locator('#print-retry').waitFor();
    assert.equal(await page.locator('#print-receipt-close').count(),0);

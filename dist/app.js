@@ -337,7 +337,16 @@ function startReservation(session){
     status('연결을 다시 확인하고 있어요. 사진은 자동으로 전송됩니다.');
    }
   });
-  void session.delivery.reserve().then(()=>{session.reservationRetry=false;},()=>{});
+  void session.delivery.reserve().then(target=>{
+    if(session!==shotSession)return;
+    session.reservationRetry=false;
+    prepareAlbumQR(session,target.id);
+  }).catch(()=>{}); // Completion retries preparation if the early attempt failed.
+}
+function prepareAlbumQR(session,id){
+  if(session.preparedQR?.id===id)return session.preparedQR;
+  const canvas=makeAlbumQR(id,qrcode);
+  return session.preparedQR={id,canvas,src:canvas.toDataURL('image/png')};
 }
 function waitCaptureTick(){
  return new Promise(resolve=>{
@@ -386,6 +395,7 @@ $('finish-selection').onclick=async()=>{
     const job={revision,canvas,gallery,delivery:shotSession.delivery};resultJob=job;
     const target=await job.delivery.reserve();
     if(revision!==sessionRun)return;
+    job.preparedQR=prepareAlbumQR(shotSession,target.id);
     await renderDelivery(job,target.id);
     job.target=target;job.delivery.pin(target.id);shotSession.onPrintRetry=()=>job.releasePrint?.();
     if(revision!==sessionRun)return;
@@ -661,14 +671,15 @@ function prepareOriginals(session){
 async function renderDelivery(job,id){
  if(job.artId===id&&job.art)return job.art;
  if(job!==resultJob)throw Error('촬영이 종료됐어요.');
- const qr=makeAlbumQR(id,qrcode),canvas=job.canvas;
+ if(job.preparedQR?.id!==id)throw Error('촬영한 사진과 QR 주소가 일치하지 않아요.');
+ const qr=job.preparedQR.canvas,canvas=job.canvas;
  canvas.getContext('2d').drawImage(qr,453,1629);
  const sheet=printPair(canvas);
  try{
   const [print,png]=await withTimeout(Promise.all([toBlob(sheet,'image/jpeg',.96),toBlob(canvas)]),15000,'인쇄 사진을 만들지 못했어요.');
   if(job!==resultJob)throw Error('촬영이 종료됐어요.');
   const next=URL.createObjectURL(png),result=$('result'),large=$('album-qr-code');
-  result.src=next;large.src=qr.toDataURL('image/png');
+  result.src=next;large.src=job.preparedQR.src;
   try{await withTimeout(Promise.all([result.decode(),large.decode()]),10000,'완성 사진과 QR을 열지 못했어요.');}
   catch(e){URL.revokeObjectURL(next);throw e;}
   if(job!==resultJob){URL.revokeObjectURL(next);throw Error('촬영이 종료됐어요.');}
