@@ -21,7 +21,10 @@
 	<key>NSCameraUsageDescription</key>
 	<string>연세스튜디오에서 사진을 촬영하고 연결된 카메라를 테스트합니다.</string>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

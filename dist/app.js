@@ -1,6 +1,7 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
 import qrcode from './print/vendor/qrcode.mjs';
-import {christmasFrames, printPair} from './christmas/frames.mjs?v=soft-cut-guide';
+import {christmasFrames, printPair} from './christmas/frames.mjs?v=bundled-art';
+import {getFrameArt} from './christmas/frame-art.mjs';
 import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=picker-start';
 import {createChristmasCues} from './christmas/sounds.mjs?v=single-welcome';
 const winterCues=createChristmasCues();
@@ -31,7 +32,6 @@ const frameCount=f=>f.count||f.slots?.length||4;
 const CAPTURE_TOTAL = 6;
 const qrPolicyVersion='2026-12-09-christmas-qr';
 const status = (message, error = false) => { $('status').textContent = message; $('status').classList.toggle('error', error);if(phase==='permission')$('permission-status').textContent=message;if(phase==='intro'){$('intro-status').hidden=!error;$('intro-status').textContent=error?message:'';} };
-const loadImage = src => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('프레임 이미지를 열 수 없어요.')); img.src = src; });
 const toBlob = (canvas, type = 'image/png', quality = .96) => new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('이미지를 만들지 못했어요.')), type, quality));
 function canCapture() {
  return phase==='shoot' && !!stream && video.readyState>=2 && video.videoWidth>0 && !busy && !cameraBusy && !blob && !selecting;
@@ -399,17 +399,18 @@ async function chooseFrame(frame){
  for(const button of $('frame-options').children)button.setAttribute('aria-pressed',String(button.dataset.frame===choice));
  $('picker-info').textContent=frame.name+' 준비 중…';controls();
  try{
-  const img=await withTimeout(loadImage(frame.src),15000,'프레임을 불러오지 못했어요.');
+  const img=await getFrameArt(frame);
   if(turn!==choiceVersion||phase!=='frames')return;
-  selected=prepareFrame(frame,img);$('overlay').src=frame.src;
+  const displaySrc=img.src.startsWith('blob:')?img.src:frame.src;
+  selected=prepareFrame({...frame,displaySrc},img);$('overlay').src=displaySrc;
   $('picker-info').textContent=frame.name+' 선택 완료';
- }catch{if(turn===choiceVersion)$('picker-info').textContent='프레임을 불러오지 못했어요. 프레임을 다시 눌러 주세요.';}
+ }catch(error){if(turn===choiceVersion){console.warn('Frame unavailable:',frame.id,error.message);$('picker-info').textContent=frame.name+' 프레임을 열 수 없어요. 다시 눌러 주세요.';}}
  finally{if(turn===choiceVersion){loadingChoice=false;controls();}}
 }
 for(const frame of christmasFrames){
  const card=document.createElement('button');card.type='button';card.className='winter-frame';card.dataset.frame=frame.id;card.setAttribute('aria-pressed','false');
  card.style.setProperty('--swatch',frame.swatch);
- const image=document.createElement('img');image.src=frame.sample;image.alt='';image.width=232;image.height=687;
+ const image=document.createElement('img');image.loading='lazy';image.src=frame.sample;image.alt='';image.width=232;image.height=687;
  const name=document.createElement('strong');name.textContent=frame.name;
  const mark=document.createElement('span');mark.className='pick-mark';mark.setAttribute('aria-hidden','true');mark.textContent='✓';
  card.append(image,name,mark);card.onclick=()=>chooseFrame(frame);$('frame-options').append(card);

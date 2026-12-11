@@ -14,6 +14,12 @@
 
 세부 운영·보관·오류 안내는 [Mac 인쇄 도우미 안내](../mac-print/README.md)를 참조하세요. Mac 도우미는 운영 중 계속 실행해야 합니다.
 
+## 성탄 프레임과 앱 시작 화면
+
+앱은 웹 첫 화면을 불러오는 동안 남색 시작 화면을 표시합니다. 연결에 실패하거나 지연되면 ‘다시 열기’로 재시도할 수 있습니다.
+
+버터·블루·레드 촬영용 PNG는 `dist/christmas/`의 원본을 Xcode 리소스로 그대로 복사합니다. 웹 프레임 목록의 SHA-256과 앱에 든 파일이 같을 때만 내장 원본을 사용합니다. 디자인 교체 시 `dist/christmas/frames.mjs`의 해당 digest도 갱신하세요. 이전 앱에 든 원본이 다르면 웹의 새 원본을 받습니다. `node tests/christmas-frame-art.mjs`로 세 파일의 해시, 투명 영역, 다운로드 재시도를 확인할 수 있습니다.
+
 ## 처음 설치할 때
 
 Signing & Capabilities에서 Automatically manage signing과 본인의 Team을 선택합니다. 실제 iPad를 Xcode에 연결해 이 컴퓨터 신뢰를 허용하고, iPad 설정 → 개인정보 보호 및 보안 → 개발자 모드를 활성화합니다. 실행 후 개발자 신뢰 안내가 나오면 기기 설정에서 승인합니다.
