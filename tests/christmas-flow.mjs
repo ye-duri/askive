@@ -15,7 +15,7 @@ let browser;
 try{
  browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
  const context=await browser.newContext({viewport:{width:1024,height:768},permissions:['camera']});const page=await context.newPage();page.setDefaultTimeout(12000);
- const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.headers()['x-test-failure'])errors.push(r.status()+' '+r.url());});
  await page.addInitScript(()=>{window.cameraCalls=0;const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.cameraCalls++;return gum(...args);};});
  await page.addInitScript(()=>{
   window.cues=[];window.musicCalls=0;
@@ -149,11 +149,13 @@ try{
   const held=new Promise(r=>{unlock=r;});
   const intercept=async route=>{
    const req=route.request();
-   if(req.url().endsWith('/print')&&req.method()==='POST'){printPosts++;order.push('print');}
+   if(req.url().endsWith('/print')&&req.method()==='POST'){printPosts++;order.push('print');
+    if(j===7&&printPosts===1)return route.fulfill({status:400,headers:{'content-type':'application/json','x-test-failure':'1'},body:'{"error":"테스트 접수 실패"}'});
+    if(j===7)await held;}
    if(req.headers()['x-yonsei-upload-part']==='originals'){order.push('originals');if(j===5)await originalsHeld;}
    if(req.headers()['x-yonsei-upload-part']==='finish'){
     seenStage=true;albumUrl=req.url();order.push('final');
-    if((j===1||j===7)&&firstFailure){firstFailure=false;if(j===7)await held;return route.abort('failed');}
+    if(j===1&&firstFailure){firstFailure=false;return route.abort('failed');}
     if(j===0||j===5||j===6)await held;
    }
    return route.continue();
@@ -163,19 +165,33 @@ try{
   if(j===2)await page.clock.setFixedTime(new Date(Date.now()+91000));
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
-  if(j>=6){
+  if(j===7){
+   await page.locator('#print-open').click();await page.locator('#print-retry').waitFor();
+   assert.equal(await page.locator('#print-receipt-close').count(),0);
+   await page.keyboard.press('Escape');assert(await page.locator('#print-receipt').isVisible());
+   assert(await page.locator('#retake').isDisabled());
+   await page.locator('#print-retry').click();await page.waitForFunction(()=>document.getElementById('print-retry').hidden);
+   await page.clock.setFixedTime(new Date(Date.now()+600000));
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await page.keyboard.press('Escape');
+   assert(await page.locator('#print-receipt').isVisible());assert(await page.locator('#intro-panel').isHidden());
+   assert(await page.locator('#idle-dialog').isHidden());assert.equal(await page.locator('#print-receipt.is-complete').count(),0);
+   unlock();await page.locator('#print-receipt.is-complete').waitFor();assert.equal(printPosts,2);
+   await assertHome();await page.unroute('**/api/gallery/albums/**',intercept);
+   console.log('PASS no exit on print failure, retry or idle; home only after acknowledged retry');continue;
+  }
+  if(j===6){
    const oldSrc=await page.locator('#result').getAttribute('src');
-   if(j===7){await page.locator('#print-open').click();await page.locator('#print-receipt-close').click();}
-   else await page.locator('#retake').click();
+   await page.locator('#retake').click();
    await assertHome();assert(await page.locator('#transfer-note').isVisible());assert.equal(printPosts,0);
    await page.locator('#intro-start').click();
    await page.locator('[data-frame="red"]').click();await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();
    unlock();await page.waitForFunction(()=>document.getElementById('transfer-note').hidden);
-   assert(seenStage);assert.equal(printPosts,j===7?1:0);
+   assert(seenStage);assert.equal(printPosts,0);
    assert(await page.locator('#result').isHidden());assert.notEqual(await page.locator('#result').getAttribute('src'),oldSrc);
    assert(await page.locator('body.is-shooting').count());assert(await page.locator('#print-receipt').isHidden());
    await page.unroute('**/api/gallery/albums/**',intercept);
-   console.log('PASS previous album finishes during the next capture'+(j===7?' after a failed upload, with one print request':''));continue;
+   console.log('PASS previous album finishes during the next capture');continue;
   }
   if(j===0||j===5){
    await page.locator('#result').evaluate(i=>i.decode());

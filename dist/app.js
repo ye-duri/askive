@@ -68,7 +68,7 @@ function controls() {
  $('capture-now').disabled=!automatic||phase!=='shoot'||!stream||cameraBusy;
  $('start').disabled=cameraBusy;
  for(const suffix of ['camera','camera-refresh'])$('permission-'+suffix).disabled=phase!=='permission'||busy||cameraBusy;
- $('retake').disabled=busy||nativePrintBusy;
+ $('retake').disabled=busy||nativePrintBusy||awaitingPrintReceipt();
  $('print-open').disabled=busy||!resultJob||nativePrintBusy;
  $('album-qr-open').disabled=!resultJob?.qrReady;
  $('save').disabled=!album;
@@ -480,9 +480,11 @@ function clearPixels(session){
 function clearPhotos(session){
  if(session){clearPixels(session);session.originalJpegs.length=0;}
 }
+function awaitingPrintReceipt(){return !!resultJob?.wantsPrint&&!resultJob.printSent;}
 function leaveResult(message){
+ if(awaitingPrintReceipt())return;
  const job=resultJob,session=shotSession;
- if(job?.qrReady&&(!job.saved||(job.wantsPrint&&!job.printSent))){
+ if(job?.qrReady&&!job.saved){
   session.detached=true;transfers.add(job);
   if(session.originalJpegs.length===CAPTURE_TOTAL)clearPixels(session);
   job.canvas.width=job.canvas.height=1;
@@ -497,7 +499,7 @@ async function finishDetached(job,session){
  try{
   while(Date.now()<job.target.expiresAt){
    try{
-    await Promise.all([saveResult(job),job.wantsPrint?submitPrint(job):null]);
+    await saveResult(job);
     return;
    }catch{
     await new Promise(resolve=>setTimeout(resolve,delay));delay=Math.min(delay*2,30000);
@@ -508,6 +510,7 @@ async function finishDetached(job,session){
  }
 }
 function resetSession(message='이용이 종료됐어요. 사진을 지웠습니다.') {
+  if(awaitingPrintReceipt())return;
   winterCues.stop();shootingMusic.stop();
   stopSelectionClock();
   sessionRun++;cameraRun++;countdownRun++;
@@ -539,7 +542,7 @@ function hasPrivateSession(){return !!shotSession||!!blob;}
 function touchSession(){if(!idleWarning)lastActivity=Date.now();}
 function checkIdle(now=Date.now()){
   if(!hasPrivateSession()){lastActivity=now;return;}
-  if(busy||cameraBusy){lastActivity=now;return;}
+  if(busy||cameraBusy||nativePrintBusy||awaitingPrintReceipt()){lastActivity=now;return;}
   // A missing native close event must not disable expiry forever.
   if(printing){
     if(now-externalActionStarted<300000){lastActivity=now;return;}
@@ -564,7 +567,7 @@ function showPrintCompletion(revision){
  $('print-receipt').classList.add('is-complete');
  $('print-receipt-title').textContent='인쇄용 사진 접수가 완료되었습니다.';
  $('print-receipt-message').textContent='담당자를 통해 확인해 주세요.';
- $('print-receipt-close').hidden=true;
+ $('print-retry').hidden=true;
  if(!$('print-receipt').open)$('print-receipt').showModal();
  const promise=new Promise(resolve=>setTimeout(resolve,5000)).then(()=>{
   if(revision===sessionRun)return leaveResult();
@@ -578,11 +581,15 @@ $('print-open').onclick=async()=>{
  $('print-receipt').classList.remove('is-complete');
  $('print-receipt-title').textContent='인쇄 사진을 접수하고 있어요.';
  $('print-receipt-message').textContent='QR이 담긴 사진의 인쇄를 접수하고 있어요.';
- $('print-receipt-close').hidden=false;$('print-receipt-close').textContent='첫 화면으로';$('print-receipt').showModal();
+ $('print-retry').hidden=true;if(!$('print-receipt').open)$('print-receipt').showModal();
  try{
   await submitPrint(job);if(revision!==sessionRun)return;
   await showPrintCompletion(revision);
- }catch(e){if(revision===sessionRun){$('print-receipt').close();status(`${e.message} 사진은 유지됩니다. 사진 인쇄를 눌러 다시 시도해 주세요.`,true);}}
+ }catch(e){if(revision===sessionRun){
+  $('print-receipt-title').textContent='인쇄 접수를 확인하지 못했어요.';
+  $('print-receipt-message').textContent=e.message+' 사진은 그대로예요. 다시 접수해 주세요.';
+  $('print-retry').hidden=false;$('print-retry').focus();
+ }}
  finally{if(revision===sessionRun){nativePrintBusy=false;printing=false;lastActivity=Date.now();controls();}}
 };
 function submitPrint(job){
@@ -593,20 +600,8 @@ function submitPrint(job){
  }
  return job.printPromise;
 }
-$('print-receipt-close').onclick=()=>leaveResult();
-$('print-receipt').addEventListener('cancel',e=>{if(nativePrintBusy)e.preventDefault();});
-window.addEventListener('yonsei-print-state',e=>{
- if(!nativePrintBusy||printCompletion?.revision===sessionRun)return;
- const d=e.detail||{};
- if(d.state==='sent'){
-  void showPrintCompletion(sessionRun);
-  return;
- }
- if(d.state!=='busy'){
-  $('print-receipt').close();nativePrintBusy=false;printing=false;lastActivity=Date.now();controls();
- }
- status(d.message||'프린터 상태를 확인해 주세요.',d.state==='error');
-});
+$('print-retry').onclick=()=>$('print-open').onclick();
+$('print-receipt').addEventListener('cancel',e=>e.preventDefault());
 window.addEventListener('afterprint',()=>{printing=false;lastActivity=Date.now();});
 window.addEventListener('focus',()=>{printing=false;checkIdle();});
 window.addEventListener('pagehide',()=>{resetSession();});
