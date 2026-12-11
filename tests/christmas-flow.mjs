@@ -62,7 +62,7 @@ try{
   assert.equal(await page.locator('#frame-options [aria-pressed="true"]').count(),0);
   assert.equal(await page.evaluate(()=>window.scrollY),0);
  };
- for(const [j,frame] of ['butter','blue','red','red','red','blue'].entries()){
+ for(const [j,frame] of ['butter','blue','red','red','red','blue','butter','blue'].entries()){
   if(j===3){await setup();await page.locator('#device-music-file').setInputFiles({name:'local-test.wav',mimeType:'audio/wav',buffer:wav});await page.waitForFunction(()=>document.querySelector('#device-music-setup [role=status]').textContent.includes('local-test.wav'));}
   await page.goto(base);await page.locator('#intro-start').waitFor();await page.evaluate(()=>document.fonts.ready);
   assert(await page.locator('#device-music-setup').isHidden());
@@ -152,8 +152,8 @@ try{
    if(req.url().endsWith('/print')&&req.method()==='POST')printPosts++;
    if(req.headers()['x-yonsei-upload-part']==='finish'){
     seenStage=true;
-    if(j===1&&firstFailure){firstFailure=false;return route.abort('failed');}
-    if(j===0||j===5)await held;
+    if((j===1||j===7)&&firstFailure){firstFailure=false;if(j===7)await held;return route.abort('failed');}
+    if(j===0||j===5||j===6)await held;
    }
    return route.continue();
   };
@@ -162,6 +162,20 @@ try{
   if(j===2)await page.clock.setFixedTime(new Date(Date.now()+91000));
   else await page.locator('#finish-selection').click();
   await page.locator('#result').waitFor({timeout:45000});
+  if(j>=6){
+   const oldSrc=await page.locator('#result').getAttribute('src');
+   if(j===7){await page.locator('#print-open').click();await page.locator('#print-receipt-close').click();}
+   else await page.locator('#retake').click();
+   await assertHome();assert(await page.locator('#transfer-note').isVisible());assert.equal(printPosts,0);
+   await page.locator('#intro-start').click();
+   await page.locator('[data-frame="red"]').click();await page.locator('#picker-start').click();await page.locator('#countdown').waitFor();
+   unlock();await page.waitForFunction(()=>document.getElementById('transfer-note').hidden);
+   assert(seenStage);assert.equal(printPosts,j===7?1:0);
+   assert(await page.locator('#result').isHidden());assert.notEqual(await page.locator('#result').getAttribute('src'),oldSrc);
+   assert(await page.locator('body.is-shooting').count());assert(await page.locator('#print-receipt').isHidden());
+   await page.unroute('**/api/gallery/albums/**',intercept);
+   console.log('PASS previous album finishes during the next capture'+(j===7?' after a failed upload, with one print request':''));continue;
+  }
   if(j===0||j===5){
    await page.locator('#result').evaluate(i=>i.decode());
    assert(await page.locator('#album-qr-open').isEnabled());

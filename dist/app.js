@@ -23,6 +23,14 @@ let phase = new URLSearchParams(location.search).get('setup')==='1'?'permission'
 if(phase==='permission')void bindMusicSettings(shootingMusic,$('device-music-setup'));
 let automatic=false, album=null, resultJob=null;
 let nativePrintBusy=false;
+const transfers=new Set(),transferLimit=3;
+function transferNotice(){
+ const el=$('transfer-note'),full=transfers.size>=transferLimit;
+ el.hidden=!transfers.size;
+ el.textContent=full?'사진 전송이 밀려 있어요. 연결을 확인해 주세요. 한 건이 끝나면 촬영을 시작할 수 있어요.':
+  transfers.size?'이전 사진 전송 중 · 앱을 열어 두세요.':'';
+ $('intro-start').disabled=initializing||full;
+}
 
 let cameraAccessGranted = false;
 let selecting = false, chosen = [], activeSlot=-1;
@@ -44,7 +52,7 @@ function controls() {
  $('transition-loading').setAttribute('aria-busy',String(loading));
  for(const [cls,on] of Object.entries({'is-intro':phase==='intro','is-frame-step':phase==='frames','is-permission':phase==='permission','is-shooting':phase==='shoot'&&!blob&&!selecting,'is-selecting':selecting,'is-result':!!blob}))document.body.classList.toggle(cls,on);
  $('intro-panel').hidden=phase!=='intro';
- $('intro-start').disabled=initializing;
+ transferNotice();
  $('frame-picker').hidden=phase!=='frames';
  $('picker-start').disabled=phase!=='frames'||!selected||loadingChoice||cameraBusy||busy;
  $('permission-panel').hidden=phase!=='permission';
@@ -60,7 +68,7 @@ function controls() {
  $('capture-now').disabled=!automatic||phase!=='shoot'||!stream||cameraBusy;
  $('start').disabled=cameraBusy;
  for(const suffix of ['camera','camera-refresh'])$('permission-'+suffix).disabled=phase!=='permission'||busy||cameraBusy;
- $('retake').disabled=busy||nativePrintBusy||!!(resultJob?.qrReady&&!resultJob.failed&&!album);
+ $('retake').disabled=busy||nativePrintBusy;
  $('print-open').disabled=busy||!resultJob||nativePrintBusy;
  $('album-qr-open').disabled=!resultJob?.qrReady;
  $('save').disabled=!album;
@@ -370,6 +378,7 @@ $('finish-selection').onclick=async()=>{
     const target=await job.delivery.reserve();
     if(revision!==sessionRun)return;
     await renderDelivery(job,target.id);
+    job.target=target;job.delivery.pin(target.id);
     if(revision!==sessionRun)return;
     selecting=false;
     $('size-label').textContent=`${canvas.width} × ${canvas.height} · 프레임 원본 비율`;
@@ -391,7 +400,7 @@ function download(data, name) { const url=URL.createObjectURL(data); const a=doc
 $('start').onclick = openShooting;
 $('permission-start').onclick=()=>startCamera();
 function enterPicker(){
- if(phase!=='intro')return;
+ if(phase!=='intro'||transfers.size>=transferLimit)return;
  phase='frames';shootingMusic.start(buttonAudio);controls();window.scrollTo(0,0);$('frame-picker').focus({preventScroll:true});
 }
 // Only an action on the poster can start a session. A finishing click bubbles from a different panel.
@@ -456,16 +465,51 @@ $('capture-resume').onclick = capture;
 $('music-retry').onclick=()=>shootingMusic.retry();
 
 $('save').onclick = () => {if(blob) {download(blob,filename('png'));status('사진 저장을 요청했어요. 다운로드 또는 사진 앱을 확인해 주세요.');}};
+function clearPixels(session){
+ if(!session)return;
+ for(const photo of [...session.photos,...(session.thumbs||[])])photo.width=photo.height=1;
+ session.photos.length=0;
+}
+function clearPhotos(session){
+ if(session){clearPixels(session);session.originalJpegs.length=0;}
+}
+function leaveResult(message){
+ const job=resultJob,session=shotSession;
+ if(job?.qrReady&&(!job.saved||(job.wantsPrint&&!job.printSent))){
+  session.detached=true;transfers.add(job);
+  if(session.originalJpegs.length===CAPTURE_TOTAL)clearPixels(session);
+  job.canvas.width=job.canvas.height=1;
+  if(job.art){job.art.png=null;job.art.qr=null;}
+  // The old task owns its blobs and album; it must never update the next guest's UI.
+  void finishDetached(job,session);
+ }
+ resetSession(message);
+}
+async function finishDetached(job,session){
+ let delay=1500;
+ try{
+  while(Date.now()<job.target.expiresAt){
+   try{
+    if(job.wantsPrint)await submitPrint(job);else await saveResult(job);
+    return;
+   }catch{
+    await new Promise(resolve=>setTimeout(resolve,delay));delay=Math.min(delay*2,30000);
+   }
+  }
+ }finally{
+  transfers.delete(job);clearPhotos(session);job.delivery.close();transferNotice();
+ }
+}
 function resetSession(message='이용이 종료됐어요. 사진을 지웠습니다.') {
   winterCues.stop();shootingMusic.stop();
   stopSelectionClock();
   sessionRun++;cameraRun++;countdownRun++;
   stopStream();busy=false;cameraBusy=false;
-  for(const photo of shotSession?.photos||[]){photo.width=1;photo.height=1;}
-  for(const thumb of shotSession?.thumbs||[]){thumb.width=1;thumb.height=1;}
-  shotSession?.delivery?.close();
+  if(!shotSession?.detached){
+    clearPhotos(shotSession);
+    shotSession?.delivery?.close();
+  }
   resultJob=null;
-  if(shotSession)shotSession.originalJpegs.length=0;
   $('print-receipt').close();
   choiceVersion++;choice=null;selected=null;loadingChoice=false;
   $('picker-info').textContent='마음에 드는 프레임을 선택해 주세요.';
@@ -488,24 +532,24 @@ function hasPrivateSession(){return !!shotSession||!!blob;}
 function touchSession(){if(!idleWarning)lastActivity=Date.now();}
 function checkIdle(now=Date.now()){
   if(!hasPrivateSession()){lastActivity=now;return;}
-  if(busy||cameraBusy||(resultJob?.qrReady&&!resultJob.failed&&!album)){lastActivity=now;return;}
+  if(busy||cameraBusy){lastActivity=now;return;}
   // A missing native close event must not disable expiry forever.
   if(printing){
     if(now-externalActionStarted<300000){lastActivity=now;return;}
     printing=false;
   }
   const elapsed=now-lastActivity;
-  if(elapsed>=150000){resetSession('오랫동안 조작이 없어 사진을 지웠어요.');return;}
+  if(elapsed>=150000){leaveResult('오랫동안 조작이 없어 사진을 지웠어요.');return;}
   if(elapsed>=120000){idleWarning=true;$('idle-seconds').textContent=String(Math.max(1,Math.ceil((150000-elapsed)/1000)));if(!$('idle-dialog').open)$('idle-dialog').showModal();}
 }
 $('idle-continue').onclick=()=>{idleWarning=false;lastActivity=Date.now();$('idle-dialog').close();};
-$('idle-end').onclick=()=>resetSession();
+$('idle-end').onclick=()=>leaveResult();
 $('idle-dialog').addEventListener('cancel',e=>{e.preventDefault();$('idle-continue').onclick();});
 for(const event of ['pointerdown','keydown','input','scroll'])document.addEventListener(event,touchSession,{capture:true,passive:true});
 window.setInterval?.(()=>checkIdle(),1000);
 $('album-qr-open').onclick=()=>{if(resultJob?.qrReady&&blob)$('album-qr-dialog').showModal();};
 $('album-qr-close').onclick=()=>$('album-qr-dialog').close();
-$('retake').onclick=()=>resetSession();
+$('retake').onclick=()=>leaveResult();
 let printCompletion=null;
 function showPrintCompletion(revision){
  if(revision!==sessionRun)return Promise.resolve();
@@ -523,19 +567,23 @@ function showPrintCompletion(revision){
 $('print-open').onclick=async()=>{
  if(busy||nativePrintBusy||!resultJob)return;
  shootingMusic.fadeOut();
- const revision=sessionRun;nativePrintBusy=true;printing=true;externalActionStarted=Date.now();controls();
+ const revision=sessionRun,job=resultJob;job.wantsPrint=true;nativePrintBusy=true;printing=true;externalActionStarted=Date.now();controls();
  $('print-receipt').classList.remove('is-complete');
  $('print-receipt-title').textContent='인쇄 사진을 접수하고 있어요.';
  $('print-receipt-message').textContent='QR이 담긴 사진의 인쇄를 접수하고 있어요.';
- $('print-receipt-close').hidden=true;$('print-receipt').showModal();
+ $('print-receipt-close').hidden=false;$('print-receipt-close').textContent='첫 화면으로';$('print-receipt').showModal();
  try{
-  await saveResult(resultJob);if(revision!==sessionRun)return;
-  await apiJSON(`/api/gallery/albums/${album.id}/print`,{method:'POST'});if(revision!==sessionRun)return;
+  await submitPrint(job);if(revision!==sessionRun)return;
   await showPrintCompletion(revision);
  }catch(e){if(revision===sessionRun){$('print-receipt').close();status(`${e.message} 사진은 유지됩니다. 사진 인쇄를 눌러 다시 시도해 주세요.`,true);}}
  finally{if(revision===sessionRun){nativePrintBusy=false;printing=false;lastActivity=Date.now();controls();}}
 };
-$('print-receipt-close').onclick=()=>$('print-receipt').close();
+function submitPrint(job){
+ if(!job.printPromise)job.printPromise=saveResult(job).then(()=>apiJSON('/api/gallery/albums/'+job.target.id+'/print',{method:'POST'}))
+  .then(()=>{job.printSent=true;}).catch(e=>{job.printPromise=null;throw e;});
+ return job.printPromise;
+}
+$('print-receipt-close').onclick=()=>leaveResult();
 $('print-receipt').addEventListener('cancel',e=>{if(nativePrintBusy)e.preventDefault();});
 window.addEventListener('yonsei-print-state',e=>{
  if(!nativePrintBusy||printCompletion?.revision===sessionRun)return;
@@ -573,9 +621,10 @@ async function encodeOriginals(session){
  const {photos,originalJpegs}=session;
  for(let i=originalJpegs.length;i<photos.length;i++){
    const jpeg=await withTimeout(toBlob(photos[i],'image/jpeg',.85),45000,'촬영 원본 준비 시간이 초과됐어요.');
-   if(session!==shotSession)return;
+   if(session!==shotSession&&!session.detached)return;
    originalJpegs.push(jpeg);
  }
+ if(session.detached)clearPixels(session);
  return originalJpegs;
 }
 function prepareOriginals(session){
@@ -608,11 +657,10 @@ async function renderDelivery(job,id){
 }
 function saveResult(job){
  if(job.promise)return job.promise;
- job.failed=false;status('사진함에 저장 중이에요. 지금 인쇄를 눌러도 돼요.');controls();
+ job.failed=false;if(job===resultJob){status('사진함에 저장 중이에요. 지금 인쇄를 눌러도 돼요.');controls();}
  job.promise=job.delivery.finish(id=>renderDelivery(job,id)).then(({target,art})=>{
-  if(job!==resultJob)return;
-  album=target;job.canvas.width=job.canvas.height=1;job.art=job.gallery=null;
-  status('');controls();
+  job.saved=true;job.canvas.width=job.canvas.height=1;job.art=job.gallery=null;
+  if(job===resultJob){album=target;status('');controls();}
  }).catch(error=>{
   job.promise=null;job.failed=true;
   if(job===resultJob){status('사진함에 저장하지 못했어요. 사진은 그대로예요. 연결을 확인한 뒤 다시 저장해 주세요.',true);controls();}

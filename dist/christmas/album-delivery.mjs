@@ -1,6 +1,6 @@
 // Each capture owns its album and in-flight requests, even when the kiosk starts a new session.
 export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTheme) {
- let album, reserving, staging, staged=false, closed=false, published=false, finishing;
+ let pinned=false,album, reserving, staging, staged=false, closed=false, published=false, finishing;
  const active=()=>{if(closed)throw Error('촬영이 종료됐어요.');};
  const path=id=>'/api/gallery/albums/'+id;
  function reserve(){
@@ -15,7 +15,7 @@ export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTh
   try{
    await api(path(target.id),{method:'PUT',headers:{'X-Yonsei-Upload-Part':part,...(part==='finish'?{'X-Yonsei-Print-QR':'embedded'}:{})},body});
   }catch(e){
-   if(album===target&&[401,404,410].includes(e.status)){album=null;staged=false;}
+   if(!pinned&&album===target&&[401,404,410].includes(e.status)){album=null;staged=false;}
    throw e;
   }
  }
@@ -44,5 +44,5 @@ export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTh
    if(album&&!published)return api(path(album.id),{method:'DELETE',keepalive:true});
   }).catch(()=>{}); // Unreachable drafts also expire under the normal 24-hour policy.
  }
- return {reserve,stage,finish,close};
+ return {reserve,stage,finish,close,pin(id){if(album?.id!==id)throw Error('사진함 주소를 다시 확인해 주세요.');pinned=true;}};
 }
