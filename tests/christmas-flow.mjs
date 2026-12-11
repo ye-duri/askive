@@ -162,8 +162,9 @@ try{
     if(j===7&&printPosts===1)return route.fulfill({status:400,headers:{'content-type':'application/json','x-test-failure':'1'},body:'{"error":"테스트 접수 실패"}'});
     if(j===7)await held;}
    if(req.headers()['x-yonsei-upload-part']==='originals'){order.push('originals');if(j===5)await originalsHeld;}
-   if(req.headers()['x-yonsei-upload-part']==='finish'){
+   if(req.headers()['x-yonsei-upload-part']==='sheet'){
     seenStage=true;albumUrl=req.url();order.push('final');
+    const fields=req.postDataBuffer().toString('latin1');assert(fields.includes('name="9"'));assert(!fields.includes('name="8"'));
     if(j===1&&firstFailure){firstFailure=false;return route.abort('failed');}
     if(j===0||j===5||j===6)await held;
    }
@@ -216,6 +217,7 @@ try{
     assert.equal(printPosts,0);assert.equal(await page.locator('#print-receipt.is-complete').count(),0);
     unlock();await page.locator('#print-receipt.is-complete').waitFor();assert.equal(printPosts,1);assert(seenStage);
     assert.equal((await page.request.get(albumUrl)).status(),409);
+    assert(!(await readdir(gallery)).includes(albumUrl.split('/').pop()+'_8.json'),'Print accepted before the phone strip is uploaded');
     const check=await page.request.get(base+'/api/gallery/print-jobs',{headers:{authorization:'Bearer local-christmas-flow-test-only-secret','x-print-client':'a'.repeat(48)}});
     assert((await check.json()).jobs.some(job=>albumUrl.endsWith(job.id)));
     if(process.env.TEST_PRINT_PASSWORD){

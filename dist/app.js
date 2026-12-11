@@ -594,8 +594,8 @@ $('print-open').onclick=async()=>{
  shootingMusic.fadeOut();
  const revision=sessionRun,job=resultJob;job.wantsPrint=true;nativePrintBusy=true;printing=true;externalActionStarted=Date.now();controls();
  $('print-receipt').classList.remove('is-complete');
- $('print-receipt-title').textContent='인쇄 사진을 접수하고 있어요.';
- $('print-receipt-message').textContent='QR이 담긴 사진의 인쇄를 접수하고 있어요.';
+ $('print-receipt-title').textContent='인쇄용 사진을 보내고 있어요.';
+ $('print-receipt-message').textContent='QR이 담긴 인쇄 파일을 먼저 저장해요.';
  $('print-retry').hidden=true;if(!$('print-receipt').open)$('print-receipt').showModal();
  try{
   await submitPrint(job);if(revision!==sessionRun)return;
@@ -610,7 +610,11 @@ $('print-open').onclick=async()=>{
 function submitPrint(job){
  if(!job.printPromise){
   job.printTurn=new Promise(resolve=>{job.releasePrint=resolve;});
-  job.printPromise=job.delivery.print(id=>renderDelivery(job,id))
+  job.printPromise=job.delivery.print(id=>renderDelivery(job,id),()=>{
+    if(job!==resultJob)return;
+    $('print-receipt-title').textContent='인쇄 사진을 접수하고 있어요.';
+    $('print-receipt-message').textContent='인쇄 목록에 등록하고 있어요.';
+   })
    .then(()=>{job.printSent=true;}).catch(e=>{job.printPromise=null;throw e;}).finally(()=>job.releasePrint());
  }
  return job.printPromise;
@@ -692,7 +696,7 @@ function saveResult(job){
  job.failed=false;if(job===resultJob){status('사진함에 저장 중이에요. 지금 인쇄를 눌러도 돼요.');controls();}
  job.promise=job.delivery.final(id=>renderDelivery(job,id)).then(async()=>{
   if(job.wantsPrint&&job.printTurn)await job.printTurn;
-  await job.delivery.originals();
+  await job.delivery.originals(job.gallery);
  }).then(()=>{
   job.saved=true;job.canvas.width=job.canvas.height=1;job.art=job.gallery=null;
   if(job===resultJob){album=job.target;status('');controls();}
