@@ -32,7 +32,10 @@ body.is-intro #intro-panel { display:block; min-height:0; padding:0; cursor:poin
 .opening-joy { width:min(73vw,45svh,447px); height:auto; display:block; margin:0 auto clamp(7px,1.3vh,15px); }
 .poster-title { position:relative; display:block; aspect-ratio:603/477; }
 .opening #intro-title { flex:none; width:min(80vw,68svh,calc(111svh - 309px),670px); margin:0; padding:0; line-height:1; }
-.poster-title>img:first-child { display:block; width:100%; height:auto; }
+/* Mask the stray white fleck below the left tip of 감 on the 603 × 351 wordmark. */
+.poster-title>img:first-child { display:block; width:100%; height:auto;
+  clip-path:polygon(-10% -10%,110% -10%,110% 110%,-10% 110%,-10% 71%,2.98% 71%,2.98% 65%,1% 65.54%,0.66% 65.50%,0 64.95%,-10% 64.95%);
+}
 .opening-title>img:first-child { filter:drop-shadow(0 3px 4px #18234748); }
 .poster-ribbon { position:absolute; width:34.66%; height:auto; top:62.8%; left:31.7%; }
 .night-ornaments { position:absolute; inset:0; pointer-events:none; z-index:-1; }
