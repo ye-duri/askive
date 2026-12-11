@@ -30,7 +30,7 @@ env.PHOTOS.put=async(k,...args)=>{
   return await put(k,...args);
  }finally{pending--;}
 };
-assert.notEqual((await call('albums/'+retryAlbum.id,'PUT',photos())).status,200);
+assert.equal((await call('albums/'+retryAlbum.id,'PUT',photos())).status,503);
 assert.equal(pending,0);assert.equal((await call('albums/'+retryAlbum.id)).status,409);
 fail=false;assert.equal((await call('albums/'+retryAlbum.id,'PUT',photos())).status,200);
 assert(peak>=2&&peak<=3);assert.equal((await call('albums/'+retryAlbum.id)).status,200);

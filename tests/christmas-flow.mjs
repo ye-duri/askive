@@ -145,13 +145,14 @@ try{
   assert(!(await page.evaluate(()=>window.cues)).includes(clips.ready[0]));
   assert.equal(await page.locator('.preview-slot').count(),4);
   if(j===0){assert(await page.locator('#selection-title').evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]==='SUIT'&&getComputedStyle(el).fontWeight==='800'));await snap('04-selection');}
-  let unlock,seenStage=false,firstFailure=true,printPosts=0;
+  let unlock,seenStage=false,firstFailure=true,printPosts=0,albumUrl;const order=[];let releaseOriginals;const originalsHeld=new Promise(r=>{releaseOriginals=r;});
   const held=new Promise(r=>{unlock=r;});
   const intercept=async route=>{
    const req=route.request();
-   if(req.url().endsWith('/print')&&req.method()==='POST')printPosts++;
+   if(req.url().endsWith('/print')&&req.method()==='POST'){printPosts++;order.push('print');}
+   if(req.headers()['x-yonsei-upload-part']==='originals'){order.push('originals');if(j===5)await originalsHeld;}
    if(req.headers()['x-yonsei-upload-part']==='finish'){
-    seenStage=true;
+    seenStage=true;albumUrl=req.url();order.push('final');
     if((j===1||j===7)&&firstFailure){firstFailure=false;if(j===7)await held;return route.abort('failed');}
     if(j===0||j===5||j===6)await held;
    }
@@ -188,12 +189,26 @@ try{
     await page.locator('#print-open').click();await page.locator('#print-receipt').waitFor();
     assert.equal(printPosts,0);assert.equal(await page.locator('#print-receipt.is-complete').count(),0);
     unlock();await page.locator('#print-receipt.is-complete').waitFor();assert.equal(printPosts,1);assert(seenStage);
-    await page.unroute('**/api/gallery/albums/**',intercept);await assertHome();console.log('PASS early print waits for storage and queues exactly once');continue;
+    assert.equal((await page.request.get(albumUrl)).status(),409);
+    const check=await page.request.get(base+'/api/gallery/print-jobs',{headers:{authorization:'Bearer local-christmas-flow-test-only-secret','x-print-client':'a'.repeat(48)}});
+    assert((await check.json()).jobs.some(job=>albumUrl.endsWith(job.id)));
+    if(process.env.TEST_PRINT_PASSWORD){
+     const admin=await browser.newPage();
+     try{
+      const login=await admin.request.post(base+'/api/gallery/print-login',{headers:{Origin:base},data:{password:process.env.TEST_PRINT_PASSWORD}});assert.equal(login.status(),200);
+      await admin.goto(base+'/print/');await admin.locator('article[data-id="'+albumUrl.split('/').pop()+'"] canvas').waitFor();
+     }finally{await admin.close();}
+    }
+    assert.equal(order.indexOf('final'),0);assert.equal(order.indexOf('print'),1);
+    const originalsDone=page.waitForResponse(r=>r.request().headers()['x-yonsei-upload-part']==='originals'&&r.ok());
+    releaseOriginals();await originalsDone;
+    await page.unroute('**/api/gallery/albums/**',intercept);await assertHome();console.log('PASS QR print sheet available to operator before originals, exactly one print request');continue;
    }
    unlock();
   }
-  if(j===1){await page.locator('#save-retry').waitFor();assert(await page.locator('#result').isVisible());await page.locator('#save-retry').click();}
+  if(j===1){assert(await page.locator('#save-retry').isHidden());}
   await page.waitForFunction(()=>!document.getElementById('save').disabled);
+  if(j===1){assert(order.filter(x=>x==='final').length===2);assert(await page.locator('#save-retry').isHidden());}
   await page.unroute('**/api/gallery/albums/**',intercept);
   await page.waitForFunction(at=>window.cues.filter(c=>c===at).length===1,clips.ready[0]);
   // Wait past the old fade-out, including when selection auto-completes.

@@ -1,48 +1,56 @@
-// Each capture owns its album and in-flight requests, even when the kiosk starts a new session.
-export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTheme) {
- let pinned=false,album, reserving, staging, staged=false, closed=false, published=false, finishing;
- const active=()=>{if(closed)throw Error('촬영이 종료됐어요.');};
- const path=id=>'/api/gallery/albums/'+id;
+// One album per guest. The private print sheet and public gallery have independent readiness.
+export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTheme, onRetry=()=>{}) {
+ let album,reserving,closed=false,pinned=false,finalizing,uploading,printing,keep=false;
+ const active=()=>{if(closed||album?.expiresAt<=Date.now())throw Error('사진함 이용이 종료됐어요.');};
+ const path=()=>'/api/gallery/albums/'+album.id;
+ async function reliable(part,perform){
+  for(let attempt=0;;attempt++){
+   active();
+   try{return await perform();}catch(e){
+    if(!(e.retryable||[408,409,425,429,500,502,503,504].includes(e.status)))throw e;
+    active();onRetry(part,e.status||0);
+    const ms=Math.min(30000,Math.max(e.retryAfter||0,1000*2**Math.min(attempt,5)));
+    await new Promise(resolve=>setTimeout(resolve,ms));
+   }
+  }
+ }
  function reserve(){
   active();if(album)return Promise.resolve(album);
   return reserving??=(async()=>{
    await api('/api/gallery/capture/start',{method:'POST'});active();
-   album=await api('/api/gallery/albums',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,policyVersion,captureCount:6,printTheme})});
+   album=await api('/api/gallery/albums',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,policyVersion,captureCount:6,printTheme,finalFirst:true})});
    active();return album;
   })().finally(()=>{reserving=null;});
  }
- async function put(target,part,body){
-  try{
-   await api(path(target.id),{method:'PUT',headers:{'X-Yonsei-Upload-Part':part,...(part==='finish'?{'X-Yonsei-Print-QR':'embedded'}:{})},body});
-  }catch(e){
-   if(!pinned&&album===target&&[401,404,410].includes(e.status)){album=null;staged=false;}
-   throw e;
-  }
+ function put(part,body){
+  return reliable(part,()=>api(path(),{method:'PUT',priority:part==='finish'?'high':'low',headers:{'X-Yonsei-Upload-Part':part,...(part==='finish'?{'X-Yonsei-Print-QR':'embedded'}:{})},body},150000));
  }
- function stage(){
-  active();if(staged)return Promise.resolve();
-  return staging??=(async()=>{
-   const [target,files]=await Promise.all([reserve(),encodeOriginals()]);active();
-   const body=new FormData();files.forEach((file,i)=>body.append(String(i),file,i+'.jpg'));
-   await put(target,'originals',body);staged=true;
-  })().finally(()=>{staging=null;});
- }
- function finish(render){
-  active();
-  return finishing??=(async()=>{
-   const target=await reserve();active();
-   const [,art]=await Promise.all([stage(),render(target.id)]);active();
+ function final(render){
+  return finalizing??=(async()=>{
+   const target=await reserve(),art=await render(target.id);active();
    const body=new FormData();body.append('8',art.gallery,'result.jpg');body.append('9',art.print,'print.jpg');
-   await put(target,'finish',body);active();published=true;
-   return {target,art};
-  })().finally(()=>{finishing=null;});
+   await put('finish',body);keep=true;
+  })().catch(e=>{finalizing=null;throw e;});
+ }
+ function originals(){
+  return uploading??=(async()=>{
+   const files=await encodeOriginals();active();
+   const body=new FormData();files.forEach((f,i)=>body.append(String(i),f,i+'.jpg'));
+   await put('originals',body);
+  })().catch(e=>{uploading=null;throw e;});
+ }
+ function print(render){
+  return printing??=(async()=>{
+   await final(render);
+   await reliable('print',()=>api(path()+'/print',{method:'POST',priority:'high'}));
+  })().catch(e=>{printing=null;throw e;});
  }
  function close(){
   closed=true;
-  // If a guest leaves early, delete their private draft after outstanding writes settle.
-  if(!published)void Promise.allSettled([reserving,staging,finishing]).then(()=>{
-   if(album&&!published)return api(path(album.id),{method:'DELETE',keepalive:true});
-  }).catch(()=>{}); // Unreachable drafts also expire under the normal 24-hour policy.
+  // An issued QR or an accepted print job must never be deleted by a screen transition.
+  if(!pinned&&!keep)void Promise.allSettled([reserving,finalizing]).then(()=>{
+   if(album&&!keep)return api(path(),{method:'DELETE',keepalive:true});
+  }).catch(()=>{});
  }
- return {reserve,stage,finish,close,pin(id){if(album?.id!==id)throw Error('사진함 주소를 다시 확인해 주세요.');pinned=true;}};
+ return {reserve,final,originals,print,close,pin(id){if(album?.id!==id)throw Error('사진함 주소를 다시 확인해 주세요.');pinned=true;}};
 }

@@ -326,9 +326,16 @@ function openSelection() {
   $('stage-label').textContent='03 / 사진 선택';renderSelection();controls();window.scrollTo(0,0);startSelectionClock();
   // Consent was given on capture start; the draft stays private until both final files are saved.
   const session=shotSession;
-  session.delivery=createAlbumDelivery(apiJSON,()=>prepareOriginals(session),qrPolicyVersion,selected.printTheme);
+  session.delivery=createAlbumDelivery(apiJSON,()=>prepareOriginals(session),qrPolicyVersion,selected.printTheme,(part,code)=>{
+   console.warn('사진 전송 자동 재시도',part,code||'network');
+   if(part==='print')session.onPrintRetry?.();
+   if(session===shotSession&&resultJob){
+    status('연결을 다시 확인하고 있어요. 사진은 자동으로 전송됩니다.');
+   }
+  });
   void loadQR().catch(()=>{});
-  void session.delivery.stage().catch(()=>{});
+  void session.delivery.reserve().catch(()=>{});
+  void prepareOriginals(session).catch(()=>{});
 }
 function waitCaptureTick(){
  return new Promise(resolve=>{
@@ -378,7 +385,7 @@ $('finish-selection').onclick=async()=>{
     const target=await job.delivery.reserve();
     if(revision!==sessionRun)return;
     await renderDelivery(job,target.id);
-    job.target=target;job.delivery.pin(target.id);
+    job.target=target;job.delivery.pin(target.id);shotSession.onPrintRetry=()=>job.releasePrint?.();
     if(revision!==sessionRun)return;
     selecting=false;
     $('size-label').textContent=`${canvas.width} × ${canvas.height} · 프레임 원본 비율`;
@@ -490,7 +497,7 @@ async function finishDetached(job,session){
  try{
   while(Date.now()<job.target.expiresAt){
    try{
-    if(job.wantsPrint)await submitPrint(job);else await saveResult(job);
+    await Promise.all([saveResult(job),job.wantsPrint?submitPrint(job):null]);
     return;
    }catch{
     await new Promise(resolve=>setTimeout(resolve,delay));delay=Math.min(delay*2,30000);
@@ -555,12 +562,12 @@ function showPrintCompletion(revision){
  if(revision!==sessionRun)return Promise.resolve();
  if(printCompletion?.revision===revision)return printCompletion.promise;
  $('print-receipt').classList.add('is-complete');
- $('print-receipt-title').textContent='사진 전송이 완료되었습니다.';
+ $('print-receipt-title').textContent='인쇄용 사진 접수가 완료되었습니다.';
  $('print-receipt-message').textContent='담당자를 통해 확인해 주세요.';
  $('print-receipt-close').hidden=true;
  if(!$('print-receipt').open)$('print-receipt').showModal();
  const promise=new Promise(resolve=>setTimeout(resolve,5000)).then(()=>{
-  if(revision===sessionRun)return resetSession();
+  if(revision===sessionRun)return leaveResult();
  });
  printCompletion={revision,promise};return promise;
 }
@@ -579,8 +586,11 @@ $('print-open').onclick=async()=>{
  finally{if(revision===sessionRun){nativePrintBusy=false;printing=false;lastActivity=Date.now();controls();}}
 };
 function submitPrint(job){
- if(!job.printPromise)job.printPromise=saveResult(job).then(()=>apiJSON('/api/gallery/albums/'+job.target.id+'/print',{method:'POST'}))
-  .then(()=>{job.printSent=true;}).catch(e=>{job.printPromise=null;throw e;});
+ if(!job.printPromise){
+  job.printTurn=new Promise(resolve=>{job.releasePrint=resolve;});
+  job.printPromise=job.delivery.print(id=>renderDelivery(job,id))
+   .then(()=>{job.printSent=true;}).catch(e=>{job.printPromise=null;throw e;}).finally(()=>job.releasePrint());
+ }
  return job.printPromise;
 }
 $('print-receipt-close').onclick=()=>leaveResult();
@@ -605,7 +615,19 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkIdle(
 try{if(phase==='intro')cameraDeviceId=sessionStorage.getItem('yonsei-camera-id')||'';}catch{}
 controls();
 
-async function apiJSON(url,options,timeoutMs=45000){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);try{const r=await fetch(url,{...options,signal:controller.signal});const d=await r.json();if(!r.ok){const error=new Error(d.error||'QR 저장 실패');error.status=r.status;throw error;}return d;}catch(e){if(e.name==='AbortError')throw new Error('QR 저장 응답이 늦어지고 있어요. 연결을 확인한 뒤 다시 시도해 주세요.');throw e;}finally{clearTimeout(timeout);}}
+async function apiJSON(url,options,timeoutMs=45000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const r=await fetch(url,{...options,signal:controller.signal});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok||!data){
+   const e=Error(data?.error||'사진함에서 올바른 응답을 받지 못했어요.');e.status=r.status;
+   e.retryable=r.ok||r.status>=500;e.retryAfter=1000*(Number(r.headers.get('Retry-After'))||0);throw e;
+  }
+  return data;
+ }catch(e){if(e.name==='AbortError'||e instanceof TypeError)e.retryable=true;throw e;}
+ finally{clearTimeout(timer);}
+}
 function makeAlbumQR(id,qrcode){
  const url=compactGalleryUrl(id,location.href);
  const qr=qrcode(0,'M');qr.addData(url);qr.make();
@@ -658,9 +680,12 @@ async function renderDelivery(job,id){
 function saveResult(job){
  if(job.promise)return job.promise;
  job.failed=false;if(job===resultJob){status('사진함에 저장 중이에요. 지금 인쇄를 눌러도 돼요.');controls();}
- job.promise=job.delivery.finish(id=>renderDelivery(job,id)).then(({target,art})=>{
+ job.promise=job.delivery.final(id=>renderDelivery(job,id)).then(async()=>{
+  if(job.wantsPrint&&job.printTurn)await job.printTurn;
+  await job.delivery.originals();
+ }).then(()=>{
   job.saved=true;job.canvas.width=job.canvas.height=1;job.art=job.gallery=null;
-  if(job===resultJob){album=target;status('');controls();}
+  if(job===resultJob){album=job.target;status('');controls();}
  }).catch(error=>{
   job.promise=null;job.failed=true;
   if(job===resultJob){status('사진함에 저장하지 못했어요. 사진은 그대로예요. 연결을 확인한 뒤 다시 저장해 주세요.',true);controls();}
