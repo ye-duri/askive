@@ -44,5 +44,5 @@ export function createAlbumDelivery(api, encodeOriginals, policyVersion, printTh
    if(album&&!published)return api(path(album.id),{method:'DELETE',keepalive:true});
   }).catch(()=>{}); // Unreachable drafts also expire under the normal 24-hour policy.
  }
- return {stage,finish,close};
+ return {reserve,stage,finish,close};
 }

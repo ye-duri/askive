@@ -164,7 +164,10 @@ try{
   await page.locator('#result').waitFor({timeout:45000});
   if(j===0||j===5){
    await page.locator('#result').evaluate(i=>i.decode());
-   assert(await page.locator('#album-qr-open').isDisabled());
+   assert(await page.locator('#album-qr-open').isEnabled());
+   await page.locator('#album-qr-open').click();
+   assert(await page.locator('#album-qr-code').evaluate(i=>i.complete&&i.naturalWidth===123));
+   await page.locator('#album-qr-close').click();
    assert(await page.locator('#transition-loading').isHidden());
    console.log('PASS preview decoded before final upload could finish ('+(Date.now()-clicked)+' ms including test tap)');
    if(j===5){
@@ -176,7 +179,7 @@ try{
    unlock();
   }
   if(j===1){await page.locator('#save-retry').waitFor();assert(await page.locator('#result').isVisible());await page.locator('#save-retry').click();}
-  await page.waitForFunction(()=>!document.getElementById('album-qr-open').disabled);
+  await page.waitForFunction(()=>!document.getElementById('save').disabled);
   await page.unroute('**/api/gallery/albums/**',intercept);
   await page.waitForFunction(at=>window.cues.filter(c=>c===at).length===1,clips.ready[0]);
   // Wait past the old fade-out, including when selection auto-completes.
@@ -219,9 +222,9 @@ try{
   await page.locator('#album-qr-open').click();
   const sameCode=await page.locator('#album-qr-code').evaluate(c=>{
    const result=document.querySelector('#result'),sample=document.createElement('canvas');
-   sample.width=c.width;sample.height=c.height;
-   sample.getContext('2d').drawImage(result,453,1629,c.width,c.height,0,0,c.width,c.height);
-   return c.width===123&&c.toDataURL()===sample.toDataURL();
+   sample.width=sample.height=123;
+   sample.getContext('2d').drawImage(result,453,1629,123,123,0,0,123,123);
+   const modal=document.createElement('canvas');modal.width=modal.height=123;modal.getContext('2d').drawImage(c,0,0);return c.naturalWidth===123&&modal.toDataURL()===sample.toDataURL();
   });assert(sameCode);await page.locator('#album-qr-close').click();
   const guest=await browser.newPage(),token=Buffer.from(id,'hex').toString('base64url');
   try{

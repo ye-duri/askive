@@ -60,9 +60,9 @@ function controls() {
  $('capture-now').disabled=!automatic||phase!=='shoot'||!stream||cameraBusy;
  $('start').disabled=cameraBusy;
  for(const suffix of ['camera','camera-refresh'])$('permission-'+suffix).disabled=phase!=='permission'||busy||cameraBusy;
- $('retake').disabled=busy||nativePrintBusy;
+ $('retake').disabled=busy||nativePrintBusy||!!(resultJob?.qrReady&&!resultJob.failed&&!album);
  $('print-open').disabled=busy||!resultJob||nativePrintBusy;
- $('album-qr-open').disabled=!album;
+ $('album-qr-open').disabled=!resultJob?.qrReady;
  $('save').disabled=!album;
  $('save-retry').hidden=!resultJob?.failed;
 
@@ -367,8 +367,11 @@ $('finish-selection').onclick=async()=>{
     const gallery=await withTimeout(toBlob(canvas,'image/jpeg',.94),15000,'완성 사진을 만들지 못했어요.');
     if(revision!==sessionRun)return;
     const job={revision,canvas,gallery,delivery:shotSession.delivery};resultJob=job;
-    // The guest can see the real composition even if the venue network is slow or offline.
-    resultURL=URL.createObjectURL(gallery);$('result').src=resultURL;blob=gallery;selecting=false;
+    const target=await job.delivery.reserve();
+    if(revision!==sessionRun)return;
+    await renderDelivery(job,target.id);
+    if(revision!==sessionRun)return;
+    selecting=false;
     $('size-label').textContent=`${canvas.width} × ${canvas.height} · 프레임 원본 비율`;
     $('viewfinder').style.aspectRatio=`${canvas.width}/${canvas.height}`;$('viewfinder').style.setProperty('--preview-ratio',String(canvas.width/canvas.height));
     $('result-admin-tools').open=false;$('result').hidden=false;$('result-actions').hidden=false;
@@ -476,7 +479,7 @@ function resetSession(message='이용이 종료됐어요. 사진을 지웠습니
   $('result-admin-tools').open=false;$('result').hidden=true;$('result-actions').hidden=true;
   $('countdown').hidden=true;$('welcome').hidden=false;
   for(const id of ['idle-dialog','album-qr-dialog'])if($(id).open)$(id).close();
-  const qr=$('album-qr-code');qr.getContext('2d').clearRect(0,0,qr.width,qr.height);
+  $('album-qr-code').removeAttribute('src');
   album=null;automatic=false;idleWarning=false;printing=false;externalActionStarted=0;lastActivity=Date.now();
   phase='intro';controls();status(message);
   window.scrollTo(0,0);$('intro-start').focus({preventScroll:true});
@@ -485,7 +488,7 @@ function hasPrivateSession(){return !!shotSession||!!blob;}
 function touchSession(){if(!idleWarning)lastActivity=Date.now();}
 function checkIdle(now=Date.now()){
   if(!hasPrivateSession()){lastActivity=now;return;}
-  if(busy||cameraBusy){lastActivity=now;return;}
+  if(busy||cameraBusy||(resultJob?.qrReady&&!resultJob.failed&&!album)){lastActivity=now;return;}
   // A missing native close event must not disable expiry forever.
   if(printing){
     if(now-externalActionStarted<300000){lastActivity=now;return;}
@@ -500,7 +503,7 @@ $('idle-end').onclick=()=>resetSession();
 $('idle-dialog').addEventListener('cancel',e=>{e.preventDefault();$('idle-continue').onclick();});
 for(const event of ['pointerdown','keydown','input','scroll'])document.addEventListener(event,touchSession,{capture:true,passive:true});
 window.setInterval?.(()=>checkIdle(),1000);
-$('album-qr-open').onclick=()=>{if(album&&blob)$('album-qr-dialog').showModal();};
+$('album-qr-open').onclick=()=>{if(resultJob?.qrReady&&blob)$('album-qr-dialog').showModal();};
 $('album-qr-close').onclick=()=>$('album-qr-dialog').close();
 $('retake').onclick=()=>resetSession();
 let printCompletion=null;
@@ -593,6 +596,13 @@ async function renderDelivery(job,id){
  const sheet=printPair(canvas);
  try{
   const [print,png]=await withTimeout(Promise.all([toBlob(sheet,'image/jpeg',.96),toBlob(canvas)]),15000,'인쇄 사진을 만들지 못했어요.');
+  if(job!==resultJob)throw Error('촬영이 종료됐어요.');
+  const next=URL.createObjectURL(png),result=$('result'),large=$('album-qr-code');
+  result.src=next;large.src=qr.toDataURL('image/png');
+  try{await withTimeout(Promise.all([result.decode(),large.decode()]),10000,'완성 사진과 QR을 열지 못했어요.');}
+  catch(e){URL.revokeObjectURL(next);throw e;}
+  if(job!==resultJob){URL.revokeObjectURL(next);throw Error('촬영이 종료됐어요.');}
+  if(resultURL)URL.revokeObjectURL(resultURL);resultURL=next;blob=png;job.qrReady=true;
   job.artId=id;return job.art={gallery:job.gallery,print,png,qr};
  }finally{sheet.width=sheet.height=1;}
 }
@@ -601,9 +611,7 @@ function saveResult(job){
  job.failed=false;status('사진함에 저장 중이에요. 지금 인쇄를 눌러도 돼요.');controls();
  job.promise=job.delivery.finish(id=>renderDelivery(job,id)).then(({target,art})=>{
   if(job!==resultJob)return;
-  const old=resultURL;resultURL=URL.createObjectURL(art.png);$('result').src=resultURL;URL.revokeObjectURL(old);
-  $('album-qr-code').getContext('2d').drawImage(art.qr,0,0);
-  blob=art.png;album=target;job.canvas.width=job.canvas.height=1;job.art=job.gallery=null;
+  album=target;job.canvas.width=job.canvas.height=1;job.art=job.gallery=null;
   status('');controls();
  }).catch(error=>{
   job.promise=null;job.failed=true;
