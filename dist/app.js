@@ -1,5 +1,5 @@
 import {compactGalleryUrl} from './gallery-link.mjs';
-import qrcode from './print/vendor/qrcode.mjs';
+const loadQR = () => import('/print/vendor/qrcode.mjs');
 import {christmasFrames, printPair} from './christmas/frames.mjs?v=bundled-art';
 import {getFrameArt} from './christmas/frame-art.mjs';
 import {createDeviceMusic,bindMusicSettings} from './christmas/device-music.mjs?v=picker-start';
@@ -306,6 +306,7 @@ function openSelection() {
   phase='shoot';selecting=true; $('result').hidden=true; $('result-actions').hidden=true;
   $('stage-label').textContent='03 / 사진 선택';renderSelection();controls();window.scrollTo(0,0);startSelectionClock();
   // Prep is local. If it fails, finishing the selection can retry from that photo.
+  void loadQR().catch(()=>{});
   void prepareOriginals(shotSession).catch(()=>{});
 }
 function waitCaptureTick(){
@@ -352,11 +353,13 @@ $('finish-selection').onclick=async()=>{
     const original=frame.originalImage?await withTimeout(frame.originalImage(),12000,'프레임 원본을 불러오지 못했어요. 완성하기를 다시 눌러 주세요.'):frame.img;
     if(revision!==sessionRun)return;
     const canvas=document.createElement('canvas');composeSelection(canvas,{...frame,img:original});
+    const {default:qrcode}=await loadQR();
+    if(revision!==sessionRun)return;
     await ensureQrAlbum(revision);
     if(revision!==sessionRun)return;
     const galleryImage=await withTimeout(toBlob(canvas,'image/jpeg',.94),15000,'사진함에 저장할 완성본을 준비하지 못했어요.');
     if(revision!==sessionRun)return;
-    const qrCode=makeAlbumQR(album.id);
+    const qrCode=makeAlbumQR(album.id,qrcode);
     canvas.getContext('2d').drawImage(qrCode,453,1629);
     // Bake the QR into the private print JPEG so installed helpers print it at this size.
     const printImage=await withTimeout(toBlob(printPair(canvas),'image/jpeg',.96),15000,'인쇄용 사진을 준비하지 못했어요.');
@@ -561,7 +564,7 @@ async function ensureQrAlbum(revision){
  if(revision!==sessionRun){void fetch('/api/gallery/albums/'+current.id,{method:'DELETE'}).catch(()=>{});return;}
  album=current;
 }
-function makeAlbumQR(id){
+function makeAlbumQR(id,qrcode){
  const url=compactGalleryUrl(id,location.href);
  const qr=qrcode(0,'M');qr.addData(url);qr.make();
  // The approved design reserves 123 square pixels at (453, 1629) on each strip.

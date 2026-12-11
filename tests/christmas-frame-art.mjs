@@ -28,8 +28,21 @@ try{
       if(mode==='bundled'||requests[id]===1)return route.abort('failed');
       return route.continue();
     });
+    const fetched=[];page.on('request',r=>fetched.push(new URL(r.url()).pathname));
     await page.goto(url);await page.locator('#intro-start').click();
     for(const f of christmasFrames){
+      // A sample footer should be the plain artwork. Compare exactly where the guest QR goes later.
+      const sampleError=await page.locator('[data-frame="'+f.id+'"] img').evaluate(async(sample,png)=>{
+        const original=new Image();original.src='data:image/png;base64,'+png;
+        await Promise.all([sample.decode(),original.decode()]);
+        const c=document.createElement('canvas');c.width=232;c.height=687;
+        const g=c.getContext('2d',{willReadFrequently:true});
+        const region=im=>{g.drawImage(im,0,0,232,687);return g.getImageData(175,629,48,48).data;};
+        const a=region(sample),b=region(original);let delta=0;
+        for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)delta+=Math.abs(a[i+k]-b[i+k]);
+        return delta/(a.length*3/4);
+      },art[f.id].base64);
+      assert(sampleError<12,f.name+' picker footer contains something besides frame art: '+sampleError);
       await page.locator('[data-frame="'+f.id+'"]').click();
       await page.waitForFunction(name=>!document.querySelector('#picker-start').disabled && document.querySelector('#picker-info').textContent===name+' 선택 완료',f.name);
       const pixels=await page.locator('#overlay').evaluate(async img=>{
@@ -40,6 +53,7 @@ try{
       assert.deepEqual(pixels,[600,1776,255,0,0,0,0]);
       assert.equal(requests[f.id+'.png']||0,mode==='bundled'?0:2);
     }
+    assert(!fetched.some(p=>p.endsWith('/qrcode.mjs')),'Picker must not wait for the QR encoder');
     await page.close();
     console.log('PASS',mode,'for all three overlays and four transparent photo windows');
   }

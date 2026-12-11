@@ -20,6 +20,8 @@
 
 버터·블루·레드 촬영용 PNG는 `dist/christmas/`의 원본을 Xcode 리소스로 그대로 복사합니다. 웹 프레임 목록의 SHA-256과 앱에 든 파일이 같을 때만 내장 원본을 사용합니다. 디자인 교체 시 `dist/christmas/frames.mjs`의 해당 digest도 갱신하세요. 이전 앱에 든 원본이 다르면 웹의 새 원본을 받습니다. `node tests/christmas-frame-art.mjs`로 세 파일의 해시, 투명 영역, 다운로드 재시도를 확인할 수 있습니다.
 
+첫 화면은 내용 해시가 붙은 CSS·JavaScript 두 파일을 사용합니다. 웹 소스나 스타일 수정 후 저장소 루트에서 `npm run build:startup`을 실행하고 `dist/index.html`과 `dist/startup/` 변경도 함께 배포합니다. `npm run check`는 소스와 배포 결과가 일치하는지 검사합니다. 선택용 샘플에는 QR을 넣지 않고, 실제 QR은 사진 완성 시 해당 촬영의 사진함 주소로 생성합니다.
+
 ## 처음 설치할 때
 
 Signing & Capabilities에서 Automatically manage signing과 본인의 Team을 선택합니다. 실제 iPad를 Xcode에 연결해 이 컴퓨터 신뢰를 허용하고, iPad 설정 → 개인정보 보호 및 보안 → 개발자 모드를 활성화합니다. 실행 후 개발자 신뢰 안내가 나오면 기기 설정에서 승인합니다.

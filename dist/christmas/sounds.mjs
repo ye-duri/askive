@@ -6,7 +6,7 @@ export function createChristmasCues(){
  const active=new Set();
  function warm(){
   // No sound is played and no audio session is opened while the poster is idle.
-  return bytes??=fetch(new URL('sleigh-bells.wav?v=single-welcome',import.meta.url)).then(r=>{
+  return bytes??=fetch(new URL('/christmas/sleigh-bells.wav?v=single-welcome',import.meta.url)).then(r=>{
    if(!r.ok)throw Error();return r.arrayBuffer();
   }).catch(()=>{bytes=null;return null;});
  }

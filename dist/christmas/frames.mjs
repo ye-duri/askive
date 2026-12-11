@@ -3,7 +3,7 @@ export const christmasFrames = [
   {id:'butter',digest:'13b0576fbba5134fe4820664f9fce153ff1273ec7ac3a11a86caceac8fd9e23b',name:'버터',swatch:'#e6ca83'},
   {id:'blue',digest:'650cf7125641175e2e6945460cbadd454cb1fbb66fedb8957a6dacd77670f98b',name:'블루',swatch:'#345793'},
   {id:'red',digest:'4cc57eea09c7b23adf27a7272b7851f94b7304df0e59735542266c7aaad93b74',name:'레드',swatch:'#870e23'}
-].map(frame=>({...frame,src:`christmas/${frame.id}.png?v=${frame.digest.slice(0,12)}`,sample:`christmas/${frame.id}-sample.webp${frame.id==='butter'?'?v=butter-knit-all':frame.id==='red'?'?v=reference-crimson-3':''}`,
+].map(frame=>({...frame,src:`christmas/${frame.id}.png?v=${frame.digest.slice(0,12)}`,sample:`christmas/${frame.id}-sample.webp?v=picker-no-qr`,
   sourceWidth:600,sourceHeight:1776,count:4,slots:[140,487,834,1181].map(y=>[28/600,y/1776,544/600,332/1776])}));
 export function printPair(strip){
   const sheet=document.createElement('canvas');

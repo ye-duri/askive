@@ -1,5 +1,5 @@
 // The event track is available to every device. An optional local override stays in IndexedDB.
-const defaultURL=new URL('./good-news-instrumental.m4a',import.meta.url).href;
+const defaultURL=new URL('/christmas/good-news-instrumental.m4a',import.meta.url).href;
 async function storeTrack(mode, operation) {
  const db=await new Promise((resolve,reject)=>{
   const request=indexedDB.open('yonsei-christmas-music',1);
